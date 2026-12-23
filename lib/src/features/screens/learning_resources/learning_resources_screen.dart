@@ -107,7 +107,7 @@ class LearningResourcesScreen extends ConsumerWidget {
                       Icon(Icons.video_library_outlined, size: 48.r, color: AppColor.textMuted),
                       12.verticalSpace,
                       Text(
-                        "No tutorials found matching '$state.searchQuery'",
+                        "No tutorials found matching '${state.searchQuery}'",
                         style: TextStyle(fontSize: 13.sp, color: AppColor.textMuted),
                       ),
                     ],

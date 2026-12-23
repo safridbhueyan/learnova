@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../app/router/app_routes.dart';
 import '../../../core/animations/app_animations.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
 import '../skill_gap/provider/skill_gap_provider.dart';
@@ -40,6 +42,21 @@ class CareerRecommendationsScreen extends ConsumerWidget {
             color: AppColor.textPrimary,
           ),
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () => context.push(AppRoutes.careerReadiness),
+            icon: Icon(Icons.fact_check_outlined, size: 17.sp, color: AppColor.primary),
+            label: Text(
+              'Readiness',
+              style: TextStyle(
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColor.primary,
+              ),
+            ),
+          ),
+          6.horizontalSpace,
+        ],
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -112,7 +129,9 @@ class CareerRecommendationsScreen extends ConsumerWidget {
                   ? Column(
                       children: List.generate(careerPaths.length, (index) {
                         final career = careerPaths[index];
-                        final isTarget = student.targetCareer.contains("Flutter") && career.id == "mobile_flutter";
+                        final isTarget = student.targetCareer == career.title ||
+                            (student.targetCareer.contains('Flutter') &&
+                                career.title.contains('Flutter'));
                         return ScaleFadeEntrance(
                           delay: Duration(milliseconds: index * 90),
                           child: CareerCardWidget(

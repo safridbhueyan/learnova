@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../features/authentication/application/auth_controller.dart';
 import '../../../core/animations/app_animations.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
-import '../main_navigation/main_navigation_screen.dart';
-import '../student_profile/provider/student_profile_provider.dart';
 import 'provider/onboarding_provider.dart';
 import 'widgets/step_academic_widget.dart';
 import 'widgets/step_interests_widget.dart';
@@ -18,10 +17,6 @@ class OnboardingQnaScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onboarding = ref.watch(onboardingProvider);
-
-    if (onboarding.isCompleted) {
-      return const MainNavigationScreen();
-    }
 
     final steps = [
       const StepAcademicWidget(),
@@ -40,6 +35,15 @@ class OnboardingQnaScreen extends ConsumerWidget {
           "Learnova Student Setup",
           style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Sign Out',
+            icon: Icon(Icons.logout_rounded, color: AppColor.textSecondary, size: 20.r),
+            onPressed: () {
+              ref.read(authControllerProvider.notifier).signOut();
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -113,20 +117,7 @@ class OnboardingQnaScreen extends ConsumerWidget {
                       child: BouncyScaleButton(
                         id: "onboarding_next_btn",
                         onTap: () {
-                          if (onboarding.currentStep < 4) {
-                            ref.read(onboardingProvider.notifier).nextStep();
-                          } else {
-                            final ob = ref.read(onboardingProvider);
-                            ref.read(studentProfileProvider.notifier).updateTargetCareer(ob.targetCareer);
-                            ref.read(studentProfileProvider.notifier).updateAcademicInfo(
-                                  university: ob.university,
-                                  department: ob.department,
-                                  semester: ob.semester,
-                                  cgpa: ob.cgpa,
-                                );
-                            ref.read(studentProfileProvider.notifier).updateInterests(ob.selectedInterests);
-                            ref.read(onboardingProvider.notifier).completeOnboarding();
-                          }
+                          ref.read(onboardingProvider.notifier).nextStep();
                         },
                         child: Container(
                           width: double.infinity,

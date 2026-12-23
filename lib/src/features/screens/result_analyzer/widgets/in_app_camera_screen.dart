@@ -42,11 +42,14 @@ class CameraState {
   }
 }
 
-class CameraNotifier extends Notifier<CameraState> {
+class CameraNotifier extends AutoDisposeNotifier<CameraState> {
   List<CameraDescription> _cameras = [];
 
   @override
   CameraState build() {
+    ref.onDispose(() {
+      state.controller?.dispose();
+    });
     _initCamera();
     return const CameraState(
       isInitialized: false,
@@ -128,7 +131,10 @@ class CameraNotifier extends Notifier<CameraState> {
   }
 }
 
-final cameraNotifierProvider = NotifierProvider<CameraNotifier, CameraState>(CameraNotifier.new);
+final cameraNotifierProvider =
+    NotifierProvider.autoDispose<CameraNotifier, CameraState>(
+      CameraNotifier.new,
+    );
 
 class InAppCameraScreen extends ConsumerWidget {
   const InAppCameraScreen({super.key});
@@ -155,7 +161,8 @@ class InAppCameraScreen extends ConsumerWidget {
     try {
       final ImagePicker picker = ImagePicker();
       final XFile? file = await picker.pickImage(source: ImageSource.gallery);
-      final imagePath = file?.path ?? "gallery_marksheet_photo.png";
+      if (file == null) return;
+      final imagePath = file.path;
 
       if (context.mounted) {
         Navigator.of(context).pushReplacement(

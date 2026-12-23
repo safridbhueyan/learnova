@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../app/router/app_routes.dart';
+import '../../../../features/authentication/application/auth_controller.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
-import '../auth/auth_screen.dart';
-import '../auth/provider/auth_provider.dart';
 import 'provider/student_profile_provider.dart';
 import 'widgets/add_skill_dialog.dart';
 import 'widgets/profile_header_widget.dart';
@@ -23,7 +24,7 @@ class StudentProfileScreen extends ConsumerWidget {
         title: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            "Student Profile & Skill Inventory",
+            'Student Profile & Skill Inventory',
             style: TextStyle(
               fontSize: 17.sp,
               fontWeight: FontWeight.bold,
@@ -33,14 +34,14 @@ class StudentProfileScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.logout_rounded, color: AppColor.missing, size: 20.r),
-            tooltip: "Sign Out",
+            icon: Icon(
+              Icons.logout_rounded,
+              color: AppColor.missing,
+              size: 20.r,
+            ),
+            tooltip: 'Sign Out',
             onPressed: () {
-              ref.read(authProvider.notifier).logout();
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const AuthScreen()),
-                (route) => false,
-              );
+              ref.read(authControllerProvider.notifier).signOut();
             },
           ),
           8.horizontalSpace,
@@ -53,29 +54,84 @@ class StudentProfileScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ProfileHeaderWidget(student: student),
+            16.verticalSpace,
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push(AppRoutes.marksheets),
+                    icon: Icon(
+                      Icons.receipt_long_rounded,
+                      size: 17.sp,
+                      color: AppColor.primary,
+                    ),
+                    label: Text(
+                      'Marksheets',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w700,
+                        color: AppColor.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                10.horizontalSpace,
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push(AppRoutes.ocrScanner),
+                    icon: Icon(
+                      Icons.document_scanner_outlined,
+                      size: 17.sp,
+                      color: AppColor.primary,
+                    ),
+                    label: Text(
+                      'OCR Scanner',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w700,
+                        color: AppColor.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             20.verticalSpace,
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  "Assessed Technical Skills",
-                  style: TextStyle(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.bold,
-                    color: AppColor.textPrimary,
+                Flexible(
+                  child: Text(
+                    'Assessed Technical Skills',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.bold,
+                      color: AppColor.textPrimary,
+                    ),
                   ),
                 ),
                 TextButton.icon(
                   onPressed: () {
-                    showDialog(
+                    showDialog<void>(
                       context: context,
                       builder: (context) => AddSkillDialog(),
                     );
                   },
-                  icon: Icon(Icons.add_circle_outline, color: AppColor.accent, size: 18.r),
+                  icon: Icon(
+                    Icons.add_circle_outline,
+                    color: AppColor.accent,
+                    size: 18.r,
+                  ),
                   label: Text(
-                    "Add Skill",
-                    style: TextStyle(color: AppColor.accent, fontSize: 12.sp, fontWeight: FontWeight.bold),
+                    'Add Skill',
+                    style: TextStyle(
+                      color: AppColor.accent,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -84,7 +140,7 @@ class StudentProfileScreen extends ConsumerWidget {
             SkillChipGroupWidget(skills: student.skills),
             24.verticalSpace,
             Text(
-              "Portfolio Projects & Experience",
+              'Portfolio Projects & Experience',
               style: TextStyle(
                 fontSize: 16.sp,
                 fontWeight: FontWeight.bold,
@@ -92,7 +148,9 @@ class StudentProfileScreen extends ConsumerWidget {
               ),
             ),
             12.verticalSpace,
-            ...student.projects.map((project) => ProjectCardWidget(project: project)),
+            ...student.projects.map(
+              (project) => ProjectCardWidget(project: project),
+            ),
             24.verticalSpace,
           ],
         ),

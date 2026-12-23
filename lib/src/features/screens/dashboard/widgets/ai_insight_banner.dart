@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../../app/router/app_routes.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
-import '../../main_navigation/provider/navigation_provider.dart';
 
 class AIInsightBanner extends ConsumerWidget {
   final String text;
@@ -66,9 +67,7 @@ class AIInsightBanner extends ConsumerWidget {
           ),
           12.verticalSpace,
           GestureDetector(
-            onTap: () {
-              ref.read(navigationProvider.notifier).setIndex(4); // AI Chatbot tab
-            },
+            onTap: () => context.push(AppRoutes.aiAdvisor),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [

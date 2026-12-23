@@ -1,7 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../../core/network/supabase_and_dio_providers.dart';
+import '../../../../../features/authentication/application/auth_controller.dart';
+import '../../student_profile/provider/student_profile_provider.dart';
 
 class OnboardingState {
   final int currentStep; // 0: Academic, 1: Interests, 2: Skills, 3: Target Career, 4: Results Upload
@@ -68,13 +69,13 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   OnboardingState build() {
     return const OnboardingState(
       currentStep: 0,
-      university: "",
-      department: "",
-      semester: "",
-      cgpa: "",
-      selectedInterests: ["Mobile Development", "Artificial Intelligence"],
-      selectedSkills: ["Dart", "Flutter", "Firebase"],
-      targetCareer: "Flutter Developer",
+      university: '',
+      department: '',
+      semester: '',
+      cgpa: '',
+      selectedInterests: ['Mobile Development', 'Artificial Intelligence'],
+      selectedSkills: ['Dart', 'Flutter', 'Supabase'],
+      targetCareer: 'Flutter Developer',
       hasUploadedResults: false,
       isAnalyzingResults: false,
       uploadedFileName: null,
@@ -96,7 +97,12 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     }
   }
 
-  void updateAcademic({String? uni, String? dept, String? sem, String? cgpaVal}) {
+  void updateAcademic({
+    String? uni,
+    String? dept,
+    String? sem,
+    String? cgpaVal,
+  }) {
     state = state.copyWith(
       university: uni ?? state.university,
       department: dept ?? state.department,
@@ -130,54 +136,64 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   }
 
   Future<void> simulateResultUploadAndAnalysis(String sourceName) async {
-    state = state.copyWith(isAnalyzingResults: true, uploadedFileName: sourceName);
-    
-    // Simulate AI loading & Tech stack extraction
-    await Future.delayed(const Duration(milliseconds: 1600));
-    
+    state = state.copyWith(
+      isAnalyzingResults: true,
+      uploadedFileName: sourceName,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     state = state.copyWith(
       isAnalyzingResults: false,
       hasUploadedResults: true,
-      isCompleted: true,
     );
-    await saveOnboardingToFirestore();
+    await completeOnboarding();
   }
 
-  void skipResultUpload() {
-    state = state.copyWith(
-      hasUploadedResults: false,
-      isCompleted: true,
-    );
-    saveOnboardingToFirestore();
+  Future<void> skipResultUpload() async {
+    state = state.copyWith(hasUploadedResults: false);
+    await completeOnboarding();
   }
 
-  void completeOnboarding() {
+  Future<void> completeOnboarding() async {
+    _syncToStudentProfile();
     state = state.copyWith(isCompleted: true);
-    saveOnboardingToFirestore();
+    await _persistOnboardingToSupabase();
+    await ref.read(authControllerProvider.notifier).markOnboardingCompleted();
   }
 
-  Future<void> saveOnboardingToFirestore() async {
+  void _syncToStudentProfile() {
+    final profileNotifier = ref.read(studentProfileProvider.notifier);
+    profileNotifier.updateTargetCareer(state.targetCareer);
+    profileNotifier.updateAcademicInfo(
+      university: state.university.trim().isNotEmpty ? state.university : null,
+      department: state.department.trim().isNotEmpty ? state.department : null,
+      semester: state.semester.trim().isNotEmpty ? state.semester : null,
+      cgpa: state.cgpa.trim().isNotEmpty ? state.cgpa : null,
+    );
+    profileNotifier.updateInterests(state.selectedInterests);
+  }
+
+  Future<void> _persistOnboardingToSupabase() async {
+    final client = ref.read(supabaseClientProvider);
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        final data = {
-          'university': state.university,
-          'department': state.department,
-          'semester': state.semester,
-          'cgpa': state.cgpa,
-          'selectedInterests': state.selectedInterests,
-          'selectedSkills': state.selectedSkills,
-          'targetCareer': state.targetCareer,
-          'hasUploadedResults': state.hasUploadedResults,
-          'updatedAt': DateTime.now().toIso8601String(),
-        };
-        await FirebaseFirestore.instance.collection('user').doc(user.uid).set(data, SetOptions(merge: true));
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).set(data, SetOptions(merge: true));
-      }
+      final parsedCgpa = double.tryParse(state.cgpa.trim());
+      await client.from('student_profiles').upsert({
+        'user_id': user.id,
+        if (state.university.trim().isNotEmpty)
+          'university_name_custom': state.university.trim(),
+        if (state.department.trim().isNotEmpty)
+          'department_name_custom': state.department.trim(),
+        if (parsedCgpa != null) 'current_cgpa': parsedCgpa.clamp(0.0, 10.0),
+      });
     } catch (e) {
-      debugPrint("Save onboarding to firestore error: $e");
+      debugPrint('Supabase onboarding sync notice: $e');
     }
   }
 }
 
-final onboardingProvider = NotifierProvider<OnboardingNotifier, OnboardingState>(OnboardingNotifier.new);
+final onboardingProvider =
+    NotifierProvider<OnboardingNotifier, OnboardingState>(
+      OnboardingNotifier.new,
+    );

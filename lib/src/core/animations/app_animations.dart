@@ -30,6 +30,9 @@ class ScaleFadeEntrance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return child;
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: 1.0),
       duration: duration + delay,
@@ -70,6 +73,8 @@ class BouncyScaleButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isPressed = ref.watch(_buttonPressProvider(id));
 
+    final disableMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
     return GestureDetector(
       onTapDown: (_) {
         if (onTap != null) {
@@ -86,8 +91,8 @@ class BouncyScaleButton extends ConsumerWidget {
         ref.read(_buttonPressProvider(id).notifier).setPressed(false);
       },
       child: AnimatedScale(
-        scale: isPressed ? pressedScale : 1.0,
-        duration: const Duration(milliseconds: 140),
+        scale: (!disableMotion && isPressed) ? pressedScale : 1.0,
+        duration: disableMotion ? Duration.zero : const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
         child: child,
       ),
@@ -114,6 +119,12 @@ class AnimatedCountText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return Text(
+        "$prefix$targetValue$suffix",
+        style: style,
+      );
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: targetValue.toDouble()),
       duration: duration,
@@ -136,9 +147,10 @@ class CustomAnimatedSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disableMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 320),
-      reverseDuration: const Duration(milliseconds: 240),
+      duration: disableMotion ? Duration.zero : const Duration(milliseconds: 320),
+      reverseDuration: disableMotion ? Duration.zero : const Duration(milliseconds: 240),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (Widget child, Animation<double> animation) {

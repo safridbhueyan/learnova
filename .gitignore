@@ -43,3 +43,16 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Environment & Secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Python ML Service environments & model artifacts
+ml_service/.venv/
+ml_service/venv/
+**/__pycache__/
+*.py[cod]
+ml_service/artifacts/*.joblib
+ml_service/artifacts/*.pkl

@@ -51,6 +51,16 @@ class StudentProfileNotifier extends Notifier<StudentProfileModel> {
     );
   }
 
+  void syncAuthenticatedIdentity({
+    required String name,
+    required String email,
+  }) {
+    state = state.copyWith(
+      name: name.trim().isNotEmpty ? name.trim() : state.name,
+      email: email.trim().isNotEmpty ? email.trim() : state.email,
+    );
+  }
+
   void updateTargetCareer(String careerTitle) {
     state = state.copyWith(targetCareer: careerTitle);
   }

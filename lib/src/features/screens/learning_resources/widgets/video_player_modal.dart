@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/animations/app_animations.dart';
 import '../../../../core/models/learning_resource_model.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
@@ -177,14 +178,12 @@ class VideoPlayerModal extends ConsumerWidget {
               Expanded(
                 child: BouncyScaleButton(
                   id: "open_yt",
-                  onTap: () {
+                  onTap: () async {
+                    final uri = Uri.tryParse(tutorial.youtubeUrl);
                     Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: Colors.red,
-                        content: Text("Launching YouTube Tutorial: ${tutorial.title}"),
-                      ),
-                    );
+                    if (uri != null) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
                   },
                   child: Container(
                     padding: EdgeInsets.symmetric(vertical: 12.h),

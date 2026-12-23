@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../../app/router/app_routes.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
-import '../../main_navigation/provider/navigation_provider.dart';
 
 class CareerGoalCard extends ConsumerWidget {
   final String careerGoal;
   final int matchPercentage;
+  final int skillMasteryPercentage;
 
   const CareerGoalCard({
     super.key,
     required this.careerGoal,
     required this.matchPercentage,
+    this.skillMasteryPercentage = 74,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final normalizedProgress = (skillMasteryPercentage.clamp(0, 100)) / 100.0;
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(20.r),
@@ -27,7 +32,7 @@ class CareerGoalCard extends ConsumerWidget {
             color: AppColor.shadow,
             blurRadius: 14,
             offset: Offset(0, 6),
-          )
+          ),
         ],
       ),
       child: Column(
@@ -36,32 +41,39 @@ class CareerGoalCard extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20.r),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome,
-                      color: AppColor.accent,
-                      size: 14.r,
-                    ),
-                    6.horizontalSpace,
-                    Text(
-                      "TARGET TRACK",
-                      style: TextStyle(
-                        fontSize: 9.sp,
-                        fontWeight: FontWeight.bold,
-                        color: AppColor.textOnPrimary,
-                        letterSpacing: 0.8.w,
+              Flexible(
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                  decoration: BoxDecoration(
+                    color: AppColor.textOnPrimary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20.r),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.auto_awesome,
+                        color: AppColor.accent,
+                        size: 14.r,
                       ),
-                    ),
-                  ],
+                      6.horizontalSpace,
+                      Flexible(
+                        child: Text(
+                          'TARGET TRACK',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9.sp,
+                            fontWeight: FontWeight.bold,
+                            color: AppColor.textOnPrimary,
+                            letterSpacing: 0.8.w,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              8.horizontalSpace,
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                 decoration: BoxDecoration(
@@ -69,7 +81,7 @@ class CareerGoalCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(16.r),
                 ),
                 child: Text(
-                  "$matchPercentage% Match",
+                  '$matchPercentage% Match',
                   style: TextStyle(
                     fontSize: 10.sp,
                     fontWeight: FontWeight.bold,
@@ -93,21 +105,24 @@ class CareerGoalCard extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "Skill Mastery: 74%",
-                style: TextStyle(
-                  fontSize: 11.sp,
-                  color: AppColor.textOnPrimary.withValues(alpha: 0.85),
+              Flexible(
+                child: Text(
+                  'Skill Mastery: $skillMasteryPercentage%',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    color: AppColor.textOnPrimary.withValues(alpha: 0.85),
+                  ),
                 ),
               ),
+              8.horizontalSpace,
               GestureDetector(
-                onTap: () {
-                  ref.read(navigationProvider.notifier).setIndex(1); // Careers tab
-                },
+                onTap: () => context.go(AppRoutes.career),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      "Change Target",
+                      'Change Target',
                       style: TextStyle(
                         fontSize: 11.sp,
                         fontWeight: FontWeight.bold,
@@ -115,7 +130,11 @@ class CareerGoalCard extends ConsumerWidget {
                       ),
                     ),
                     4.horizontalSpace,
-                    Icon(Icons.arrow_forward_ios_rounded, size: 10.r, color: AppColor.accent),
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 10.r,
+                      color: AppColor.accent,
+                    ),
                   ],
                 ),
               ),
@@ -125,9 +144,9 @@ class CareerGoalCard extends ConsumerWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(6.r),
             child: LinearProgressIndicator(
-              value: 0.74,
+              value: normalizedProgress,
               minHeight: 6.h,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              backgroundColor: AppColor.textOnPrimary.withValues(alpha: 0.2),
               valueColor: const AlwaysStoppedAnimation<Color>(AppColor.accent),
             ),
           ),

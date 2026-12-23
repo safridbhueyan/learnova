@@ -28,6 +28,17 @@ class AppColor {
   static const Color missing = Color(0xFFE11D48); // Rose Red
   static const Color missingLight = Color(0xFFFFE4E6);
   static const Color warning = Color(0xFFD97706);
+  static const Color warningLight = Color(0xFFFEF3C7);
+  static const Color info = Color(0xFF0284C7);
+  static const Color infoLight = Color(0xFFE0F2FE);
+
+  // Role & Skeleton Tokens
+  static const Color recruiterAccent = Color(0xFF0F766E);
+  static const Color recruiterSubtle = Color(0xFFCCFBF1);
+  static const Color adminAccent = Color(0xFF4338CA);
+  static const Color adminSubtle = Color(0xFFE0E7FF);
+  static const Color shimmerBase = Color(0xFFE2E8F0);
+  static const Color shimmerHighlight = Color(0xFFF8FAFC);
 
   // Text Hierarchy
   static const Color textPrimary = Color(0xFF0F2942); // Rich Navy Slate

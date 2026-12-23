@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../../app/router/app_routes.dart';
+import '../../../../../features/learning/presentation/screens/learn_hub_screen.dart';
 import '../../../../core/animations/app_animations.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
-import '../../main_navigation/provider/navigation_provider.dart';
+import '../../career_recommendations/career_recommendations_screen.dart';
 
 class QuickStatsGrid extends ConsumerWidget {
   final int skillProgress;
@@ -29,51 +32,49 @@ class QuickStatsGrid extends ConsumerWidget {
       crossAxisCount: 2,
       crossAxisSpacing: 12.w,
       mainAxisSpacing: 12.h,
-      childAspectRatio: 1.6,
+      childAspectRatio: 1.55,
       children: [
         _buildActionCard(
-          id: "hub_ocr",
-          icon: Icons.assessment_rounded,
+          id: 'hub_ocr',
+          icon: Icons.document_scanner_rounded,
           iconBg: AppColor.primarySubtle,
           iconColor: AppColor.primary,
-          title: "Result OCR Scan",
-          subtitle: "Detect Tech Stack",
-          onTap: () {
-            ref.read(navigationProvider.notifier).setIndex(4); // Result OCR & Jobs
-          },
+          title: 'Result OCR Scan',
+          subtitle: 'Analyze Transcripts',
+          onTap: () => context.push(AppRoutes.ocrScanner),
         ),
         _buildActionCard(
-          id: "hub_gaps",
+          id: 'hub_gaps',
           icon: Icons.legend_toggle_rounded,
           iconBg: AppColor.accentLight,
           iconColor: AppColor.accent,
-          title: "$skillGaps Skill Gaps",
-          subtitle: "View Skill Matrix",
+          title: '$skillGaps Skill Gaps',
+          subtitle: '$skillProgress% Avg Mastery',
           onTap: () {
-            ref.read(navigationProvider.notifier).setIndex(1); // Careers & Skill Gap
+            ref.read(careerTabProvider.notifier).setTab(1);
+            context.go(AppRoutes.career);
           },
         ),
         _buildActionCard(
-          id: "hub_roadmap",
+          id: 'hub_roadmap',
           icon: Icons.alt_route_rounded,
           iconBg: AppColor.masteredLight,
           iconColor: AppColor.mastered,
-          title: "$completedRoadmap/$totalRoadmap Phases",
-          subtitle: "Learning Roadmap",
+          title: '$completedRoadmap/$totalRoadmap Phases',
+          subtitle: 'Learning Roadmap',
           onTap: () {
-            ref.read(navigationProvider.notifier).setIndex(2); // Roadmap
+            ref.read(learnHubTabProvider.notifier).setTab(0);
+            context.go(AppRoutes.learn);
           },
         ),
         _buildActionCard(
-          id: "hub_tutorials",
-          icon: Icons.play_circle_fill_rounded,
-          iconBg: Colors.red.withValues(alpha: 0.15),
-          iconColor: Colors.red,
-          title: "YouTube Hub",
-          subtitle: "Video Tutorials",
-          onTap: () {
-            ref.read(navigationProvider.notifier).setIndex(3); // Tutorials
-          },
+          id: 'hub_jobs',
+          icon: Icons.work_outline_rounded,
+          iconBg: AppColor.infoLight,
+          iconColor: AppColor.info,
+          title: '$jobMatches Matched Jobs',
+          subtitle: 'Explore Roles',
+          onTap: () => context.go(AppRoutes.jobs),
         ),
       ],
     );
@@ -102,7 +103,7 @@ class QuickStatsGrid extends ConsumerWidget {
               color: AppColor.shadow,
               blurRadius: 6,
               offset: Offset(0, 2),
-            )
+            ),
           ],
         ),
         child: Column(
@@ -136,8 +137,9 @@ class QuickStatsGrid extends ConsumerWidget {
             8.verticalSpace,
             Text(
               subtitle,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.sp,
+                fontSize: 10.5.sp,
                 color: AppColor.textSecondary,
               ),
             ),
