@@ -53,6 +53,10 @@ dependencies:
   intl: ^0.20.3
   shared_preferences: ^2.5.6
   equatable: ^3.0.0
+  google_mlkit_text_recognition: ^1.0.3
+  image: ^4.14.0
+  file_picker: ^13.6.3
+  syncfusion_flutter_pdf: ^36.1.30
 
 dev_dependencies:
   flutter_test:

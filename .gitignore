@@ -56,3 +56,5 @@ ml_service/venv/
 *.py[cod]
 ml_service/artifacts/*.joblib
 ml_service/artifacts/*.pkl
+# Widget Preview related
+.widget_preview/
