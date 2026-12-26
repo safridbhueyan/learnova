@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/models/roadmap_model.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
 
@@ -15,22 +16,22 @@ class RoadmapPhaseCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool isCompleted = phase.status == "completed";
-    bool isInProgress = phase.status == "inProgress";
+    final isCompleted = phase.status == 'completed';
+    final isInProgress = phase.status == 'inProgress';
 
-    Color statusColor = isCompleted
+    final statusColor = isCompleted
         ? AppColor.mastered
         : (isInProgress ? AppColor.primary : AppColor.textMuted);
 
     return Container(
-      margin: EdgeInsets.only(bottom: 16.h),
+      margin: EdgeInsets.only(bottom: 14.h),
       padding: EdgeInsets.all(18.r),
       decoration: BoxDecoration(
-        color: AppColor.cardBg,
+        color: AppColor.surface,
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(
           color: isInProgress ? AppColor.primary : AppColor.cardBorder,
-          width: isInProgress ? 2.w : 1.w,
+          width: isInProgress ? 1.6 : 1.0,
         ),
       ),
       child: Column(
@@ -39,54 +40,40 @@ class RoadmapPhaseCardWidget extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 28.r,
-                    height: 28.r,
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        "${phase.phaseNumber}",
-                        style: TextStyle(
-                          fontSize: 13.sp,
-                          fontWeight: FontWeight.bold,
-                          color: statusColor,
-                        ),
-                      ),
-                    ),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'MODULE 0${phase.phaseNumber} • ${phase.estimatedDuration}',
+                  style: TextStyle(
+                    fontSize: 10.5.sp,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
                   ),
-                  10.horizontalSpace,
-                  Text(
-                    "PHASE 0${phase.phaseNumber}",
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      fontWeight: FontWeight.bold,
-                      color: statusColor,
-                      letterSpacing: 1.w,
-                    ),
-                  ),
-                ],
+                ),
               ),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
-                  isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
+                  isCompleted
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
                   color: isCompleted ? AppColor.mastered : AppColor.textMuted,
-                  size: 24.r,
+                  size: 23.r,
                 ),
                 onPressed: onToggleStatus,
               ),
             ],
           ),
-          8.verticalSpace,
+          6.verticalSpace,
           Text(
             phase.title,
             style: TextStyle(
-              fontSize: 16.sp,
-              fontWeight: FontWeight.bold,
+              fontSize: 15.5.sp,
+              fontWeight: FontWeight.w800,
               color: AppColor.textPrimary,
             ),
           ),
@@ -96,51 +83,74 @@ class RoadmapPhaseCardWidget extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.sp,
               color: AppColor.textSecondary,
-              height: 1.3,
+              height: 1.35,
             ),
           ),
-          14.verticalSpace,
-          Text(
-            "Recommended Resources:",
-            style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.bold, color: AppColor.accent),
-          ),
-          6.verticalSpace,
+          12.verticalSpace,
           ...phase.resources.map((res) {
             return Padding(
               padding: EdgeInsets.only(bottom: 6.h),
-              child: Row(
-                children: [
-                  Icon(Icons.play_circle_fill_outlined, size: 14.r, color: AppColor.primary),
-                  6.horizontalSpace,
-                  Expanded(
-                    child: Text(
-                      "${res.title} (${res.estimatedTime})",
-                      style: TextStyle(fontSize: 11.sp, color: AppColor.textPrimary),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8.r),
+                onTap: () async {
+                  final uri = Uri.tryParse(res.url);
+                  if (uri != null) {
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  }
+                },
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 3.h),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.open_in_new_rounded,
+                        size: 14.r,
+                        color: AppColor.primary,
+                      ),
+                      8.horizontalSpace,
+                      Expanded(
+                        child: Text(
+                          '${res.title} (${res.estimatedTime})',
+                          style: TextStyle(
+                            fontSize: 11.5.sp,
+                            fontWeight: FontWeight.w600,
+                            color: AppColor.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           }),
-          12.verticalSpace,
+          10.verticalSpace,
           Container(
-            padding: EdgeInsets.all(10.r),
+            padding: EdgeInsets.all(12.r),
             decoration: BoxDecoration(
               color: AppColor.surfaceLight,
-              borderRadius: BorderRadius.circular(10.r),
+              borderRadius: BorderRadius.circular(14.r),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.build_outlined, size: 14.r, color: AppColor.warning),
+                    Icon(
+                      Icons.terminal_rounded,
+                      size: 15.r,
+                      color: AppColor.accentSecondary,
+                    ),
                     6.horizontalSpace,
                     Expanded(
                       child: Text(
-                        "Project Challenge: ${phase.project.title}",
-                        style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
+                        'Capstone: ${phase.project.title}',
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColor.textPrimary,
+                        ),
                       ),
                     ),
                   ],
@@ -148,7 +158,10 @@ class RoadmapPhaseCardWidget extends StatelessWidget {
                 4.verticalSpace,
                 Text(
                   phase.project.description,
-                  style: TextStyle(fontSize: 10.sp, color: AppColor.textMuted),
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    color: AppColor.textSecondary,
+                  ),
                 ),
               ],
             ),

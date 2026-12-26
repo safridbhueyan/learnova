@@ -1,101 +1,520 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../app/theme/career_track_theme.dart';
+import '../../../../core/widgets/learnova_buttons.dart';
+import '../../../../features/learning/application/skill_roadmap_lock_provider.dart';
 import '../../../core/animations/app_animations.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
 import '../student_profile/provider/student_profile_provider.dart';
-import 'provider/roadmap_provider.dart';
-import 'widgets/roadmap_phase_card_widget.dart';
 
+/// Interactive visual Skill Roadmap Map with STRICT sequential tutorial locking.
+/// Nodes stay locked until the preceding tutorial is actually completed.
 class PersonalizedRoadmapScreen extends ConsumerWidget {
   const PersonalizedRoadmapScreen({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final phases = ref.watch(roadmapProvider);
-    final student = ref.watch(studentProfileProvider);
-
-    final completedCount = phases.where((p) => p.status == "completed").length;
-
-    return Scaffold(
-      backgroundColor: AppColor.background,
-      appBar: AppBar(
-        title: Text(
-          "Personalized Learning Roadmap",
-          style: TextStyle(
-            fontSize: 18.sp,
-            fontWeight: FontWeight.bold,
-            color: AppColor.textPrimary,
-          ),
-        ),
+  void _openTutorialModal({
+    required BuildContext context,
+    required WidgetRef ref,
+    required SkillRoadmapNode node,
+    required bool isCompleted,
+    required CareerTrackThemePalette palette,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColor.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26.r)),
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ScaleFadeEntrance(
-              delay: Duration.zero,
-              child: Container(
-                padding: EdgeInsets.all(16.r),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(22.r),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40.w,
+                  height: 4.h,
+                  decoration: BoxDecoration(
+                    color: AppColor.cardBorder,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              16.verticalSpace,
+              Row(
+                children: [
+                  LearnovaBadgePill(
+                    label: isCompleted
+                        ? 'TUTORIAL COMPLETED'
+                        : 'STEP ${node.stepNumber} • ${node.levelLabel.toUpperCase()}',
+                    foregroundColor: isCompleted
+                        ? AppColor.mastered
+                        : palette.primary,
+                    backgroundColor: isCompleted
+                        ? AppColor.masteredLight
+                        : palette.primarySubtle,
+                    icon: isCompleted
+                        ? Icons.check_circle_rounded
+                        : Icons.play_circle_outline_rounded,
+                  ),
+                ],
+              ),
+              12.verticalSpace,
+              Text(
+                node.skillName,
+                style: TextStyle(
+                  fontSize: 19.sp,
+                  fontWeight: FontWeight.w800,
+                  color: AppColor.textPrimary,
+                ),
+              ),
+              6.verticalSpace,
+              Text(
+                node.description,
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  color: AppColor.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              16.verticalSpace,
+              Container(
+                padding: EdgeInsets.all(14.r),
                 decoration: BoxDecoration(
-                  gradient: AppColor.heroGradient,
-                  borderRadius: BorderRadius.circular(18.r),
+                  color: palette.primarySubtle,
+                  borderRadius: BorderRadius.circular(16.r),
                 ),
                 child: Row(
                   children: [
+                    Container(
+                      padding: EdgeInsets.all(10.r),
+                      decoration: BoxDecoration(
+                        color: palette.primary,
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        color: AppColor.textOnPrimary,
+                        size: 22.sp,
+                      ),
+                    ),
+                    12.horizontalSpace,
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Adaptive Roadmap for:",
-                            style: TextStyle(fontSize: 11.sp, color: AppColor.textOnPrimary.withValues(alpha: 0.8)),
+                            node.tutorialTitle,
+                            style: TextStyle(
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w800,
+                              color: AppColor.textPrimary,
+                            ),
                           ),
+                          2.verticalSpace,
                           Text(
-                            student.targetCareer,
-                            style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.bold, color: AppColor.textOnPrimary),
-                          ),
-                          8.verticalSpace,
-                          Text(
-                            "$completedCount of ${phases.length} Phases Completed",
-                            style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.w600, color: AppColor.textOnPrimary),
+                            '${node.tutorialChannel} • ${node.tutorialDuration}',
+                            style: TextStyle(
+                              fontSize: 11.5.sp,
+                              color: AppColor.textSecondary,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    Icon(Icons.alt_route, size: 40.r, color: AppColor.textOnPrimary),
                   ],
                 ),
               ),
-            ),
-            20.verticalSpace,
-            Text(
-              "Sequential Skill Development Pipeline",
-              style: TextStyle(
-                fontSize: 16.sp,
-                fontWeight: FontWeight.bold,
-                color: AppColor.textPrimary,
+              16.verticalSpace,
+              LearnovaOutlinedButton(
+                id: 'watch_tutorial_${node.id}',
+                label: 'Watch Tutorial on YouTube',
+                leadingIcon: Icons.open_in_new_rounded,
+                onPressed: () async {
+                  final uri = Uri.tryParse(node.tutorialUrl);
+                  if (uri != null) {
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  }
+                },
               ),
-            ),
-            14.verticalSpace,
-            ...List.generate(phases.length, (index) {
-              final phase = phases[index];
-              return ScaleFadeEntrance(
-                delay: Duration(milliseconds: 100 + (index * 80)),
-                child: RoadmapPhaseCardWidget(
-                  phase: phase,
-                  onToggleStatus: () {
-                    ref.read(roadmapProvider.notifier).togglePhaseStatus(phase.phaseNumber);
-                  },
+              10.verticalSpace,
+              if (!isCompleted)
+                PulseGlowWrapper(
+                  glowColor: palette.accent,
+                  borderRadius: 14,
+                  child: LearnovaPrimaryButton(
+                    id: 'complete_tutorial_${node.id}',
+                    label: 'Complete Tutorial & Unlock Next',
+                    backgroundColor: palette.accent,
+                    leadingIcon: Icons.lock_open_rounded,
+                    onPressed: () async {
+                      await ref
+                          .read(skillRoadmapLockProvider.notifier)
+                          .completeNodeTutorial(node.id);
+                      if (!sheetContext.mounted) return;
+                      Navigator.of(sheetContext).pop();
+                      if (!context.mounted) return;
+                      final unlockedName = ref
+                          .read(skillRoadmapLockProvider)
+                          .lastUnlockedSkillName;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: palette.primaryDark,
+                          content: Text(
+                            unlockedName != null
+                                ? 'Unlocked: $unlockedName'
+                                : 'Tutorial completed!',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              );
-            }),
-            24.verticalSpace,
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final roadmap = ref.watch(skillRoadmapLockProvider);
+    final student = ref.watch(studentProfileProvider);
+    final palette = ref.watch(activeCareerThemeProvider);
+
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(18.w, 4.h, 18.w, 32.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Animated Hero Banner
+              ScaleFadeEntrance(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  padding: EdgeInsets.all(18.r),
+                  decoration: BoxDecoration(
+                    gradient: palette.heroGradient,
+                    borderRadius: BorderRadius.circular(22.r),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'LOCKED SKILL ROADMAP',
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.w800,
+                              color: palette.accent,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          if (roadmap.completedCount > 0)
+                            GestureDetector(
+                              onTap: () => ref
+                                  .read(skillRoadmapLockProvider.notifier)
+                                  .resetProgress(),
+                              child: Text(
+                                'Reset',
+                                style: TextStyle(
+                                  fontSize: 11.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      6.verticalSpace,
+                      Text(
+                        student.targetCareer,
+                        style: TextStyle(
+                          fontSize: 19.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColor.textOnPrimary,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      12.verticalSpace,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: roadmap.completionRatio,
+                          minHeight: 7.h,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            palette.accent,
+                          ),
+                        ),
+                      ),
+                      8.verticalSpace,
+                      Text(
+                        '${roadmap.completedCount} of ${roadmap.nodes.length} tutorials completed • Next node unlocks sequentially',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          color: Colors.white.withValues(alpha: 0.80),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              22.verticalSpace,
+
+              // Visual Winding Skill Map
+              ...List.generate(roadmap.nodes.length, (index) {
+                final node = roadmap.nodes[index];
+                final isCompleted = roadmap.isNodeCompleted(node.id);
+                final isUnlocked = roadmap.isNodeUnlocked(index);
+                final isCurrentActive = isUnlocked && !isCompleted;
+                final isLast = index == roadmap.nodes.length - 1;
+                final shakeCount = roadmap.lastShakenNodeId == node.id
+                    ? roadmap.shakeTriggerCounter
+                    : 0;
+
+                return SlideFadeEntrance(
+                  delay: Duration(milliseconds: 90 + (index * 95)),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Left Map Spine & Node Circle
+                        SizedBox(
+                          width: 48.w,
+                          child: Column(
+                            children: [
+                              PulseGlowWrapper(
+                                enabled: isCurrentActive,
+                                glowColor: palette.primary,
+                                borderRadius: 999,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  width: 40.r,
+                                  height: 40.r,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: isCompleted
+                                        ? AppColor.accentGradient
+                                        : (isCurrentActive
+                                              ? palette.primaryGradient
+                                              : null),
+                                    color: (!isUnlocked)
+                                        ? AppColor.surfaceLight
+                                        : null,
+                                    border: Border.all(
+                                      color: isCompleted
+                                          ? AppColor.mastered
+                                          : (isCurrentActive
+                                                ? palette.primary
+                                                : AppColor.cardBorder),
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: isCompleted
+                                        ? Icon(
+                                            Icons.check_rounded,
+                                            color: AppColor.textOnPrimary,
+                                            size: 20.sp,
+                                          )
+                                        : (isUnlocked
+                                              ? Text(
+                                                  '${node.stepNumber}',
+                                                  style: TextStyle(
+                                                    fontSize: 15.sp,
+                                                    fontWeight: FontWeight.w900,
+                                                    color:
+                                                        AppColor.textOnPrimary,
+                                                  ),
+                                                )
+                                              : Icon(
+                                                  Icons.lock_rounded,
+                                                  color: AppColor.textMuted,
+                                                  size: 18.sp,
+                                                )),
+                                  ),
+                                ),
+                              ),
+                              if (!isLast)
+                                Expanded(
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 350),
+                                    width: 4.w,
+                                    margin: EdgeInsets.symmetric(vertical: 4.h),
+                                    decoration: BoxDecoration(
+                                      color: isCompleted
+                                          ? AppColor.mastered
+                                          : AppColor.cardBorder,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        10.horizontalSpace,
+
+                        // Right Node Card (Shakes if locked & tapped!)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: 16.h),
+                            child: ShakeOnTrigger(
+                              shakeKey: shakeCount,
+                              child: GestureDetector(
+                                onTap: () {
+                                  if (!isUnlocked) {
+                                    ref
+                                        .read(skillRoadmapLockProvider.notifier)
+                                        .triggerLockedShake(node.id);
+                                    final prevTitle =
+                                        roadmap.nodes[index - 1].skillName;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        backgroundColor: AppColor.primaryDark,
+                                        content: Text(
+                                          'Locked! Complete "$prevTitle" tutorial first to unlock.',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  _openTutorialModal(
+                                    context: context,
+                                    ref: ref,
+                                    node: node,
+                                    isCompleted: isCompleted,
+                                    palette: palette,
+                                  );
+                                },
+                                child: AnimatedOpacity(
+                                  duration: const Duration(milliseconds: 280),
+                                  opacity: isUnlocked ? 1.0 : 0.62,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 300),
+                                    padding: EdgeInsets.all(16.r),
+                                    decoration: BoxDecoration(
+                                      color: isUnlocked
+                                          ? AppColor.surface
+                                          : AppColor.surfaceLight,
+                                      borderRadius: BorderRadius.circular(20.r),
+                                      border: Border.all(
+                                        color: isCompleted
+                                            ? AppColor.mastered
+                                            : (isCurrentActive
+                                                  ? palette.primary
+                                                  : AppColor.cardBorder),
+                                        width: isCurrentActive ? 1.9 : 1.1,
+                                      ),
+                                      boxShadow: isCurrentActive
+                                          ? [
+                                              BoxShadow(
+                                                color: palette.primary
+                                                    .withValues(alpha: 0.14),
+                                                blurRadius: 16,
+                                                offset: const Offset(0, 6),
+                                              ),
+                                            ]
+                                          : const [],
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Flexible(
+                                              child: LearnovaBadgePill(
+                                                label: isCompleted
+                                                    ? 'COMPLETED'
+                                                    : (isCurrentActive
+                                                          ? 'ACTIVE • ${node.levelLabel.toUpperCase()}'
+                                                          : 'LOCKED'),
+                                                foregroundColor: isCompleted
+                                                    ? AppColor.mastered
+                                                    : (isCurrentActive
+                                                          ? palette.primary
+                                                          : AppColor.textMuted),
+                                                backgroundColor: isCompleted
+                                                    ? AppColor.masteredLight
+                                                    : (isCurrentActive
+                                                          ? palette
+                                                                .primarySubtle
+                                                          : Colors.black
+                                                                .withValues(
+                                                                  alpha: 0.05,
+                                                                )),
+                                                icon: isCompleted
+                                                    ? Icons.verified_rounded
+                                                    : (isCurrentActive
+                                                          ? Icons.bolt_rounded
+                                                          : Icons.lock_rounded),
+                                              ),
+                                            ),
+                                            Text(
+                                              node.tutorialDuration,
+                                              style: TextStyle(
+                                                fontSize: 10.5.sp,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColor.textMuted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        8.verticalSpace,
+                                        Text(
+                                          node.skillName,
+                                          style: TextStyle(
+                                            fontSize: 15.sp,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColor.textPrimary,
+                                          ),
+                                        ),
+                                        4.verticalSpace,
+                                        Text(
+                                          isUnlocked
+                                              ? node.tutorialTitle
+                                              : 'Finish Step ${node.stepNumber - 1} tutorial to unlock this skill.',
+                                          style: TextStyle(
+                                            fontSize: 12.sp,
+                                            color: AppColor.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+
+        // Celebration burst on every tutorial completion!
+        CelebrationBurstOverlay(
+          triggerId: roadmap.celebrationCounter,
+          colors: [palette.primary, palette.accent, AppColor.mastered, AppColor.info],
+        ),
+      ],
     );
   }
 }

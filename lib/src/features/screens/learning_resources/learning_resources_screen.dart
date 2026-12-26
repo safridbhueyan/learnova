@@ -15,117 +15,96 @@ class LearningResourcesScreen extends ConsumerWidget {
     final state = ref.watch(learningResourcesProvider);
 
     final filteredTutorials = state.tutorials.where((t) {
-      final matchesCategory = state.activeCategory == "All" || t.category == state.activeCategory;
-      final matchesQuery = state.searchQuery.isEmpty ||
-          t.title.toLowerCase().contains(state.searchQuery.toLowerCase()) ||
-          t.channelName.toLowerCase().contains(state.searchQuery.toLowerCase()) ||
-          t.keyTopics.any((topic) => topic.toLowerCase().contains(state.searchQuery.toLowerCase()));
+      final matchesCategory =
+          state.activeCategory == 'All' || t.category == state.activeCategory;
+      final q = state.searchQuery.toLowerCase();
+      final matchesQuery =
+          q.isEmpty ||
+          t.title.toLowerCase().contains(q) ||
+          t.channelName.toLowerCase().contains(q) ||
+          t.keyTopics.any((topic) => topic.toLowerCase().contains(q));
       return matchesCategory && matchesQuery;
     }).toList();
 
-    return Scaffold(
-      backgroundColor: AppColor.background,
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: EdgeInsets.all(6.r),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(18.w, 4.h, 18.w, 24.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            onChanged: (val) {
+              ref.read(learningResourcesProvider.notifier).setSearchQuery(val);
+            },
+            style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Search curated tutorials, topics, channels...',
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                color: AppColor.textMuted,
+                size: 20.r,
               ),
-              child: Icon(Icons.play_circle_fill_rounded, color: Colors.red, size: 20.r),
+              fillColor: AppColor.surface,
             ),
-            10.horizontalSpace,
-            Text(
-              "YouTube Learning Hub",
-              style: TextStyle(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.bold,
-                color: AppColor.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Search Input Bar
-            TextField(
-              onChanged: (val) {
-                ref.read(learningResourcesProvider.notifier).setSearchQuery(val);
-              },
-              style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-              decoration: InputDecoration(
-                hintText: "Search YouTube tutorials, topics, channels...",
-                hintStyle: TextStyle(fontSize: 12.sp, color: AppColor.textMuted),
-                prefixIcon: Icon(Icons.search, color: AppColor.textMuted, size: 20.r),
-                filled: true,
-                fillColor: AppColor.cardBg,
-                contentPadding: EdgeInsets.symmetric(vertical: 12.h),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                  borderSide: const BorderSide(color: AppColor.cardBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                  borderSide: const BorderSide(color: AppColor.cardBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                  borderSide: const BorderSide(color: AppColor.primary),
+          ),
+          12.verticalSpace,
+          const CategoryChipFilter(),
+          14.verticalSpace,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Curated Video Playlists',
+                style: TextStyle(
+                  fontSize: 14.5.sp,
+                  fontWeight: FontWeight.w800,
+                  color: AppColor.textPrimary,
                 ),
               ),
-            ),
-            14.verticalSpace,
-            const CategoryChipFilter(),
-            16.verticalSpace,
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  "Curated Video Tutorials",
-                  style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
+              Text(
+                '${filteredTutorials.length} videos',
+                style: TextStyle(
+                  fontSize: 11.5.sp,
+                  fontWeight: FontWeight.w600,
+                  color: AppColor.textMuted,
                 ),
-                Text(
-                  "${filteredTutorials.length} Tutorials Found",
-                  style: TextStyle(fontSize: 11.sp, color: AppColor.textMuted),
-                ),
-              ],
-            ),
-            12.verticalSpace,
-            if (filteredTutorials.isEmpty)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 40.h),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.video_library_outlined, size: 48.r, color: AppColor.textMuted),
-                      12.verticalSpace,
-                      Text(
-                        "No tutorials found matching '${state.searchQuery}'",
-                        style: TextStyle(fontSize: 13.sp, color: AppColor.textMuted),
+              ),
+            ],
+          ),
+          10.verticalSpace,
+          if (filteredTutorials.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 40.h),
+              child: Center(
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.video_library_outlined,
+                      size: 44.r,
+                      color: AppColor.textMuted,
+                    ),
+                    10.verticalSpace,
+                    Text(
+                      "No tutorials found matching '${state.searchQuery}'",
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        color: AppColor.textMuted,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              )
-            else
-              ...List.generate(filteredTutorials.length, (index) {
-                final tutorial = filteredTutorials[index];
-                return ScaleFadeEntrance(
-                  key: ValueKey(tutorial.id),
-                  delay: Duration(milliseconds: index * 80),
-                  child: TutorialCardWidget(tutorial: tutorial),
-                );
-              }),
-            24.verticalSpace,
-          ],
-        ),
+              ),
+            )
+          else
+            ...List.generate(filteredTutorials.length, (index) {
+              final tutorial = filteredTutorials[index];
+              return ScaleFadeEntrance(
+                key: ValueKey(tutorial.id),
+                delay: Duration(milliseconds: index * 65),
+                child: TutorialCardWidget(tutorial: tutorial),
+              );
+            }),
+        ],
       ),
     );
   }
