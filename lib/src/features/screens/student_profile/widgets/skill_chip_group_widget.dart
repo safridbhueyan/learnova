@@ -51,12 +51,15 @@ class SkillChipGroupWidget extends StatelessWidget {
                   ),
                 ),
                 8.horizontalSpace,
-                Text(
-                  skill.name,
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w600,
-                    color: AppColor.textPrimary,
+                Flexible(
+                  child: Text(
+                    skill.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColor.textPrimary,
+                    ),
                   ),
                 ),
                 6.horizontalSpace,

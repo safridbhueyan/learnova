@@ -144,6 +144,7 @@ class AuthController extends AsyncNotifier<AuthSessionState> {
         ref.read(studentProfileProvider.notifier).syncAuthenticatedIdentity(
               name: profile.fullName,
               email: profile.email,
+              avatarUrl: profile.avatarUrl,
             );
       });
     }

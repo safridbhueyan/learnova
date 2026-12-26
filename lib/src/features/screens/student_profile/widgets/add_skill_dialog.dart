@@ -5,113 +5,101 @@ import '../../../../core/models/student_profile_model.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
 import '../provider/student_profile_provider.dart';
 
-class AddSkillDialog extends ConsumerWidget {
-  final TextEditingController nameController = TextEditingController();
-  final TextEditingController categoryController = TextEditingController();
-  final TextEditingController proficiencyController = TextEditingController(text: "70");
-
-  AddSkillDialog({super.key});
+class AddSkillDialog extends ConsumerStatefulWidget {
+  const AddSkillDialog({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AddSkillDialog> createState() => _AddSkillDialogState();
+}
+
+class _AddSkillDialogState extends ConsumerState<AddSkillDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _categoryController;
+  late final TextEditingController _proficiencyController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController();
+    _categoryController = TextEditingController();
+    _proficiencyController = TextEditingController(text: '70');
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _categoryController.dispose();
+    _proficiencyController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColor.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.r)),
       child: Padding(
         padding: EdgeInsets.all(20.r),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Add New Skill",
-              style: TextStyle(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.bold,
-                color: AppColor.textPrimary,
-              ),
-            ),
-            16.verticalSpace,
-            TextField(
-              controller: nameController,
-              style: TextStyle(color: AppColor.textPrimary, fontSize: 13.sp),
-              decoration: InputDecoration(
-                labelText: "Skill Name (e.g. GraphQL, Docker)",
-                labelStyle: TextStyle(color: AppColor.textSecondary, fontSize: 12.sp),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: AppColor.cardBorder),
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: AppColor.primary),
-                  borderRadius: BorderRadius.circular(12.r),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Add Technical Skill',
+                style: TextStyle(
+                  fontSize: 17.sp,
+                  fontWeight: FontWeight.w800,
+                  color: AppColor.textPrimary,
                 ),
               ),
-            ),
-            12.verticalSpace,
-            TextField(
-              controller: categoryController,
-              style: TextStyle(color: AppColor.textPrimary, fontSize: 13.sp),
-              decoration: InputDecoration(
-                labelText: "Category (e.g. Backend, Tools)",
-                labelStyle: TextStyle(color: AppColor.textSecondary, fontSize: 12.sp),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: AppColor.cardBorder),
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: AppColor.primary),
-                  borderRadius: BorderRadius.circular(12.r),
+              16.verticalSpace,
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Skill Name (e.g. Docker, PostgreSQL)',
                 ),
               ),
-            ),
-            12.verticalSpace,
-            TextField(
-              controller: proficiencyController,
-              keyboardType: TextInputType.number,
-              style: TextStyle(color: AppColor.textPrimary, fontSize: 13.sp),
-              decoration: InputDecoration(
-                labelText: "Proficiency % (0 - 100)",
-                labelStyle: TextStyle(color: AppColor.textSecondary, fontSize: 12.sp),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: AppColor.cardBorder),
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: AppColor.primary),
-                  borderRadius: BorderRadius.circular(12.r),
+              12.verticalSpace,
+              TextField(
+                controller: _categoryController,
+                decoration: const InputDecoration(
+                  labelText: 'Category (e.g. Backend, Cloud)',
                 ),
               ),
-            ),
-            20.verticalSpace,
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    "Cancel",
-                    style: TextStyle(color: AppColor.textMuted, fontSize: 13.sp),
+              12.verticalSpace,
+              TextField(
+                controller: _proficiencyController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Self-Rated Proficiency % (0 – 100)',
+                ),
+              ),
+              20.verticalSpace,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
                   ),
-                ),
-                12.horizontalSpace,
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColor.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
-                  ),
-                  onPressed: () {
-                    final name = nameController.text.trim();
-                    final category = categoryController.text.trim().isEmpty ? "General" : categoryController.text.trim();
-                    final prof = int.tryParse(proficiencyController.text) ?? 50;
-                    if (name.isNotEmpty) {
-                      String status = "Missing";
+                  10.horizontalSpace,
+                  ElevatedButton(
+                    onPressed: () {
+                      final name = _nameController.text.trim();
+                      if (name.isEmpty) return;
+                      final category = _categoryController.text.trim().isEmpty
+                          ? 'General'
+                          : _categoryController.text.trim();
+                      final prof =
+                          (int.tryParse(_proficiencyController.text.trim()) ??
+                                  60)
+                              .clamp(0, 100);
+                      var status = 'Missing';
                       if (prof >= 85) {
-                        status = "Mastered";
+                        status = 'Mastered';
                       } else if (prof >= 70) {
-                        status = "Strong";
+                        status = 'Strong';
                       } else if (prof >= 45) {
-                        status = "Needs Improvement";
+                        status = 'Needs Improvement';
                       }
                       ref.read(studentProfileProvider.notifier).addSkill(
                             SkillItem(
@@ -122,16 +110,13 @@ class AddSkillDialog extends ConsumerWidget {
                             ),
                           );
                       Navigator.of(context).pop();
-                    }
-                  },
-                  child: Text(
-                    "Add Skill",
-                    style: TextStyle(color: AppColor.textOnPrimary, fontSize: 13.sp, fontWeight: FontWeight.bold),
+                    },
+                    child: const Text('Add Skill'),
                   ),
-                ),
-              ],
-            )
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

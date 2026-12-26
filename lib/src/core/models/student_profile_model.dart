@@ -47,6 +47,7 @@ class ProjectItem {
 class StudentProfileModel {
   final String name;
   final String email;
+  final String? avatarUrl;
   final String university;
   final String department;
   final String semester;
@@ -59,6 +60,7 @@ class StudentProfileModel {
   const StudentProfileModel({
     required this.name,
     required this.email,
+    this.avatarUrl,
     required this.university,
     required this.department,
     required this.semester,
@@ -72,6 +74,7 @@ class StudentProfileModel {
   StudentProfileModel copyWith({
     String? name,
     String? email,
+    String? avatarUrl,
     String? university,
     String? department,
     String? semester,
@@ -84,6 +87,7 @@ class StudentProfileModel {
     return StudentProfileModel(
       name: name ?? this.name,
       email: email ?? this.email,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       university: university ?? this.university,
       department: department ?? this.department,
       semester: semester ?? this.semester,
