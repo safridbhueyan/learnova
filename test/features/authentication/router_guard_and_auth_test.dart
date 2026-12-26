@@ -296,7 +296,11 @@ void main() {
       expect(find.text('Jobs'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
 
-      // Verify live authenticated student identity synced into Dashboard
+      // Verify live authenticated student greeting on Bento Home & full name on Profile tab
+      expect(find.text('Hello, Nusrat'), findsOneWidget);
+
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
       expect(find.text('Nusrat Jahan'), findsOneWidget);
     });
   });

@@ -6,74 +6,134 @@ import 'provider/job_matching_provider.dart';
 import 'widgets/job_card_widget.dart';
 import 'widgets/job_detail_dialog.dart';
 
+final _jobTypeFilterProvider =
+    NotifierProvider<_JobTypeFilterNotifier, String>(
+      _JobTypeFilterNotifier.new,
+    );
+
+class _JobTypeFilterNotifier extends Notifier<String> {
+  @override
+  String build() => 'All';
+
+  void setFilter(String value) => state = value;
+}
+
 class JobMatchingScreen extends ConsumerWidget {
   const JobMatchingScreen({super.key});
+
+  static const List<String> _filters = [
+    'All',
+    'Full-Time',
+    'Internship',
+    'Remote',
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final jobs = ref.watch(jobMatchingProvider);
+    final activeFilter = ref.watch(_jobTypeFilterProvider);
+
+    final filteredJobs = activeFilter == 'All'
+        ? jobs
+        : jobs
+              .where(
+                (j) =>
+                    j.type.toLowerCase().contains(activeFilter.toLowerCase()) ||
+                    j.location.toLowerCase().contains(
+                      activeFilter.toLowerCase(),
+                    ),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: AppColor.background,
-      appBar: AppBar(
-        title: Text(
-          "Job & Internship Opportunities",
-          style: TextStyle(
-            fontSize: 18.sp,
-            fontWeight: FontWeight.bold,
-            color: AppColor.textPrimary,
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 24.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Job Marketplace',
+                style: TextStyle(
+                  fontSize: 22.sp.clamp(19.0, 26.0),
+                  fontWeight: FontWeight.w800,
+                  color: AppColor.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              4.verticalSpace,
+              Text(
+                'Transparent skill-coverage compatibility across verified roles',
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: AppColor.textSecondary,
+                ),
+              ),
+              16.verticalSpace,
+
+              // Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: _filters.map((f) {
+                    final selected = f == activeFilter;
+                    return Padding(
+                      padding: EdgeInsets.only(right: 8.w),
+                      child: GestureDetector(
+                        onTap: () => ref
+                            .read(_jobTypeFilterProvider.notifier)
+                            .setFilter(f),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 15.w,
+                            vertical: 8.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppColor.primaryDark
+                                : AppColor.surface,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColor.primaryDark
+                                  : AppColor.cardBorder,
+                            ),
+                          ),
+                          child: Text(
+                            f,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? AppColor.textOnPrimary
+                                  : AppColor.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              18.verticalSpace,
+
+              ...filteredJobs.map((job) {
+                return JobCardWidget(
+                  job: job,
+                  onTap: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (context) => JobDetailDialog(job: job),
+                    );
+                  },
+                );
+              }),
+            ],
           ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: EdgeInsets.all(14.r),
-              decoration: BoxDecoration(
-                color: AppColor.surface,
-                borderRadius: BorderRadius.circular(14.r),
-                border: Border.all(color: AppColor.cardBorder),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.work_outline, color: AppColor.accent, size: 22.r),
-                  12.horizontalSpace,
-                  Expanded(
-                    child: Text(
-                      "NLP similarity matching between your current skill inventory and real-time tech industry job requisitions.",
-                      style: TextStyle(fontSize: 11.sp, color: AppColor.textSecondary, height: 1.3),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            16.verticalSpace,
-            Text(
-              "Recommended Positions",
-              style: TextStyle(
-                fontSize: 16.sp,
-                fontWeight: FontWeight.bold,
-                color: AppColor.textPrimary,
-              ),
-            ),
-            12.verticalSpace,
-            ...jobs.map((job) {
-              return JobCardWidget(
-                job: job,
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) => JobDetailDialog(job: job),
-                  );
-                },
-              );
-            }),
-            24.verticalSpace,
-          ],
         ),
       ),
     );

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
+import '../theme/career_track_theme.dart';
 
-/// Main 5-tab Student navigation shell (Section 13: Home, Career, Learn, Jobs, Profile)
-/// backed by GoRouter's [StatefulNavigationShell] to preserve scroll and tab state.
-class StudentShellScaffold extends StatelessWidget {
+/// Sleek Floating Obsidian Capsule Navigation Dock (`Home`, `Career`, `Learn`, `Jobs`, `Profile`).
+/// Dynamically adopts the active career track's theme palette.
+class StudentShellScaffold extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
   const StudentShellScaffold({
@@ -16,18 +18,18 @@ class StudentShellScaffold extends StatelessWidget {
   static const List<({IconData icon, IconData activeIcon, String label})> _tabs =
       [
         (
-          icon: Icons.home_outlined,
-          activeIcon: Icons.home_rounded,
+          icon: Icons.grid_view_outlined,
+          activeIcon: Icons.grid_view_rounded,
           label: 'Home',
         ),
         (
-          icon: Icons.explore_outlined,
-          activeIcon: Icons.explore_rounded,
+          icon: Icons.auto_awesome_outlined,
+          activeIcon: Icons.auto_awesome_rounded,
           label: 'Career',
         ),
         (
-          icon: Icons.menu_book_outlined,
-          activeIcon: Icons.menu_book_rounded,
+          icon: Icons.layers_outlined,
+          activeIcon: Icons.layers_rounded,
           label: 'Learn',
         ),
         (
@@ -50,80 +52,87 @@ class StudentShellScaffold extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
+    final palette = ref.watch(activeCareerThemeProvider);
 
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: palette.background,
+      extendBody: false,
       body: navigationShell,
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColor.surface,
-          border: Border(top: BorderSide(color: AppColor.cardBorder)),
-          boxShadow: [
-            BoxShadow(
-              color: AppColor.shadow,
-              blurRadius: 18,
-              offset: Offset(0, -4),
-            ),
-          ],
-        ),
+        color: palette.background,
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(_tabs.length, (index) {
-                final item = _tabs[index];
-                final isSelected = currentIndex == index;
+            padding: EdgeInsets.fromLTRB(14.w, 4.h, 14.w, 10.h),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 8.h),
+              decoration: BoxDecoration(
+                color: palette.primaryDark,
+                borderRadius: BorderRadius.circular(26.r),
+                boxShadow: [
+                  BoxShadow(
+                    color: palette.primaryDark.withValues(alpha: 0.22),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: List.generate(_tabs.length, (index) {
+                  final item = _tabs[index];
+                  final isSelected = currentIndex == index;
 
-                return Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14.r),
-                    onTap: () => _onTap(index),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: EdgeInsets.symmetric(
-                        vertical: 7.h,
-                        horizontal: 4.w,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColor.primarySubtle
-                            : AppColor.transparent,
-                        borderRadius: BorderRadius.circular(14.r),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSelected ? item.activeIcon : item.icon,
-                            size: 22.sp.clamp(20.0, 25.0),
-                            color: isSelected
-                                ? AppColor.primary
-                                : AppColor.textMuted,
-                          ),
-                          3.verticalSpace,
-                          Text(
-                            item.label,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.sp.clamp(10.0, 13.0),
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                  return Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _onTap(index),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        padding: EdgeInsets.symmetric(
+                          vertical: 8.h,
+                          horizontal: 4.w,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: isSelected ? palette.primaryGradient : null,
+                          borderRadius: BorderRadius.circular(20.r),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isSelected ? item.activeIcon : item.icon,
+                              size: 20.sp.clamp(18.0, 23.0),
                               color: isSelected
-                                  ? AppColor.primary
+                                  ? AppColor.textOnPrimary
                                   : AppColor.textMuted,
                             ),
-                          ),
-                        ],
+                            3.verticalSpace,
+                            Text(
+                              item.label,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5.sp.clamp(9.5, 12.5),
+                                fontWeight: isSelected
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? AppColor.textOnPrimary
+                                    : AppColor.textMuted,
+                                letterSpacing: -0.1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                }),
+              ),
             ),
           ),
         ),
