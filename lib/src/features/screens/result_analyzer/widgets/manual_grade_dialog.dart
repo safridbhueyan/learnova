@@ -1,106 +1,151 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../core/utils/grading_scale.dart';
 import '../../../../core/models/subject_grade_model.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
 import '../provider/result_analyzer_provider.dart';
 
-class ManualGradeDialog extends ConsumerWidget {
-  final TextEditingController subjectController = TextEditingController();
-  final TextEditingController gradeController = TextEditingController(text: "A+");
-  final TextEditingController categoryController = TextEditingController(text: "Software Eng");
+final _manualGradeChoiceProvider =
+    NotifierProvider.autoDispose<_ManualGradeChoiceNotifier, String>(
+      _ManualGradeChoiceNotifier.new,
+    );
 
-  ManualGradeDialog({super.key});
+class _ManualGradeChoiceNotifier extends AutoDisposeNotifier<String> {
+  @override
+  String build() => 'A+';
+
+  void select(String letter) => state = letter;
+}
+
+class ManualGradeDialog extends ConsumerStatefulWidget {
+  const ManualGradeDialog({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ManualGradeDialog> createState() => _ManualGradeDialogState();
+}
+
+class _ManualGradeDialogState extends ConsumerState<ManualGradeDialog> {
+  late final TextEditingController _subjectController;
+  late final TextEditingController _categoryController;
+
+  @override
+  void initState() {
+    super.initState();
+    _subjectController = TextEditingController();
+    _categoryController = TextEditingController(text: 'Software Eng');
+  }
+
+  @override
+  void dispose() {
+    _subjectController.dispose();
+    _categoryController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedLetter = ref.watch(_manualGradeChoiceProvider);
+    const scale = GradingScale.ugcStandard4;
+
     return Dialog(
-      backgroundColor: AppColor.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.r)),
       child: Padding(
         padding: EdgeInsets.all(20.r),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Add Academic Subject Result",
-              style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
-            ),
-            16.verticalSpace,
-            TextField(
-              controller: subjectController,
-              style: TextStyle(color: AppColor.textPrimary, fontSize: 13.sp),
-              decoration: const InputDecoration(
-                labelText: "Subject Name (e.g. Data Structures)",
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Add Subject Result',
+                style: TextStyle(
+                  fontSize: 17.sp,
+                  fontWeight: FontWeight.w800,
+                  color: AppColor.textPrimary,
+                ),
               ),
-            ),
-            12.verticalSpace,
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: gradeController,
-                    style: TextStyle(color: AppColor.textPrimary, fontSize: 13.sp),
-                    decoration: const InputDecoration(
-                      labelText: "Letter Grade (A+, A, B)",
+              16.verticalSpace,
+              TextField(
+                controller: _subjectController,
+                decoration: const InputDecoration(
+                  labelText: 'Subject Name (e.g. Data Structures)',
+                ),
+              ),
+              12.verticalSpace,
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: selectedLetter,
+                      decoration: const InputDecoration(labelText: 'Grade'),
+                      items: scale.bands
+                          .map(
+                            (b) => DropdownMenuItem(
+                              value: b.letter,
+                              child: Text(
+                                '${b.letter} (${b.gradePoint.toStringAsFixed(2)})',
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          ref
+                              .read(_manualGradeChoiceProvider.notifier)
+                              .select(val);
+                        }
+                      },
                     ),
                   ),
-                ),
-                10.horizontalSpace,
-                Expanded(
-                  child: TextField(
-                    controller: categoryController,
-                    style: TextStyle(color: AppColor.textPrimary, fontSize: 13.sp),
-                    decoration: const InputDecoration(
-                      labelText: "Domain Category",
+                  10.horizontalSpace,
+                  Expanded(
+                    child: TextField(
+                      controller: _categoryController,
+                      decoration: const InputDecoration(
+                        labelText: 'Domain',
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            20.verticalSpace,
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text("Cancel", style: TextStyle(color: AppColor.textMuted, fontSize: 12.sp)),
-                ),
-                10.horizontalSpace,
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColor.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.r)),
+                ],
+              ),
+              20.verticalSpace,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('Cancel'),
                   ),
-                  onPressed: () {
-                    final name = subjectController.text.trim();
-                    final gradeStr = gradeController.text.trim().toUpperCase();
-                    final category = categoryController.text.trim();
+                  8.horizontalSpace,
+                  ElevatedButton(
+                    onPressed: () {
+                      final name = _subjectController.text.trim();
+                      if (name.isEmpty) return;
+                      final band =
+                          scale.findByLetter(selectedLetter) ??
+                          scale.bands.first;
+                      final category = _categoryController.text.trim().isEmpty
+                          ? 'Computer Science'
+                          : _categoryController.text.trim();
 
-                    if (name.isNotEmpty) {
-                      double gpa = 4.0;
-                      if (gradeStr == "A") gpa = 3.75;
-                      if (gradeStr == "A-") gpa = 3.50;
-                      if (gradeStr == "B+") gpa = 3.25;
-                      if (gradeStr == "B") gpa = 3.00;
-
-                      ref.read(resultAnalyzerProvider.notifier).addManualSubjectGrade(
+                      ref
+                          .read(resultAnalyzerProvider.notifier)
+                          .addManualSubjectGrade(
                             SubjectGrade(
                               subjectName: name,
-                              grade: gradeStr.isEmpty ? "A" : gradeStr,
-                              gpa: gpa,
-                              category: category.isEmpty ? "General CS" : category,
+                              grade: band.letter,
+                              gpa: band.gradePoint,
+                              category: category,
                             ),
                           );
-                      Navigator.of(context).pop();
-                    }
-                  },
-                  child: Text("Save Subject", style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.bold, color: AppColor.textOnPrimary)),
-                ),
-              ],
-            )
-          ],
+                      Navigator.of(context).pop(true);
+                    },
+                    child: const Text('Save Subject'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

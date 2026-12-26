@@ -1,28 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../core/utils/grading_scale.dart';
 import '../../../../core/models/semester_marksheet_model.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
 import '../provider/marksheet_provider.dart';
 
-class AddSemesterMarksDialog extends ConsumerWidget {
-  final TextEditingController codeController = TextEditingController();
-  final TextEditingController titleController = TextEditingController();
-  final TextEditingController creditController = TextEditingController(text: "3");
-  final TextEditingController midtermController = TextEditingController(text: "25");
-  final TextEditingController finalController = TextEditingController(text: "42");
-  final TextEditingController quizController = TextEditingController(text: "18");
-  final TextEditingController gradeController = TextEditingController(text: "A+");
+final _dialogGradeLetterProvider =
+    NotifierProvider.autoDispose<_DialogGradeNotifier, String>(
+      _DialogGradeNotifier.new,
+    );
 
-  AddSemesterMarksDialog({super.key});
+class _DialogGradeNotifier extends AutoDisposeNotifier<String> {
+  @override
+  String build() => 'A+';
+
+  void setLetter(String value) => state = value;
+}
+
+class AddSemesterMarksDialog extends ConsumerStatefulWidget {
+  const AddSemesterMarksDialog({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AddSemesterMarksDialog> createState() =>
+      _AddSemesterMarksDialogState();
+}
+
+class _AddSemesterMarksDialogState
+    extends ConsumerState<AddSemesterMarksDialog> {
+  late final TextEditingController _codeController;
+  late final TextEditingController _titleController;
+  late final TextEditingController _creditController;
+  late final TextEditingController _midtermController;
+  late final TextEditingController _finalController;
+  late final TextEditingController _quizController;
+
+  @override
+  void initState() {
+    super.initState();
+    _codeController = TextEditingController();
+    _titleController = TextEditingController();
+    _creditController = TextEditingController(text: '3');
+    _midtermController = TextEditingController(text: '25');
+    _finalController = TextEditingController(text: '42');
+    _quizController = TextEditingController(text: '18');
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    _titleController.dispose();
+    _creditController.dispose();
+    _midtermController.dispose();
+    _finalController.dispose();
+    _quizController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final marksheetState = ref.watch(marksheetProvider);
+    final selectedLetter = ref.watch(_dialogGradeLetterProvider);
+    const scale = GradingScale.ugcStandard4;
 
     return Dialog(
-      backgroundColor: AppColor.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22.r)),
       child: Padding(
         padding: EdgeInsets.all(20.r),
         child: SingleChildScrollView(
@@ -33,39 +74,49 @@ class AddSemesterMarksDialog extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    "Add Course Mark",
-                    style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
+                  Flexible(
+                    child: Text(
+                      'Add Course Mark',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w800,
+                        color: AppColor.textPrimary,
+                      ),
+                    ),
                   ),
                   Container(
-                    padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 9.w,
+                      vertical: 4.h,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColor.primarySubtle,
-                      borderRadius: BorderRadius.circular(10.r),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       marksheetState.selectedSemester,
-                      style: TextStyle(fontSize: 10.sp, fontWeight: FontWeight.bold, color: AppColor.primary),
+                      style: TextStyle(
+                        fontSize: 10.5.sp,
+                        fontWeight: FontWeight.w700,
+                        color: AppColor.primary,
+                      ),
                     ),
                   ),
                 ],
               ),
               14.verticalSpace,
               TextField(
-                controller: codeController,
-                style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-                decoration: InputDecoration(
-                  labelText: "Course Code (e.g. CSE-705)",
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+                controller: _codeController,
+                decoration: const InputDecoration(
+                  labelText: 'Course Code (e.g. CSE-301)',
                 ),
               ),
               10.verticalSpace,
               TextField(
-                controller: titleController,
-                style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-                decoration: InputDecoration(
-                  labelText: "Course Title (e.g. Clean Code & Architecture)",
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+                controller: _titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Course Title',
                 ),
               ),
               10.verticalSpace,
@@ -73,24 +124,35 @@ class AddSemesterMarksDialog extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: creditController,
+                      controller: _creditController,
                       keyboardType: TextInputType.number,
-                      style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-                      decoration: InputDecoration(
-                        labelText: "Credits (1-4)",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+                      decoration: const InputDecoration(
+                        labelText: 'Credits (1–6)',
                       ),
                     ),
                   ),
                   10.horizontalSpace,
                   Expanded(
-                    child: TextField(
-                      controller: gradeController,
-                      style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-                      decoration: InputDecoration(
-                        labelText: "Grade (A+, A, B)",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
-                      ),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: selectedLetter,
+                      decoration: const InputDecoration(labelText: 'Grade'),
+                      items: scale.bands
+                          .map(
+                            (b) => DropdownMenuItem(
+                              value: b.letter,
+                              child: Text(
+                                '${b.letter} (${b.gradePoint.toStringAsFixed(2)})',
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          ref
+                              .read(_dialogGradeLetterProvider.notifier)
+                              .setLetter(val);
+                        }
+                      },
                     ),
                   ),
                 ],
@@ -100,37 +162,27 @@ class AddSemesterMarksDialog extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: midtermController,
+                      controller: _midtermController,
                       keyboardType: TextInputType.number,
-                      style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-                      decoration: InputDecoration(
-                        labelText: "Mid (max 30)",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+                      decoration: const InputDecoration(labelText: 'Mid (30)'),
+                    ),
+                  ),
+                  8.horizontalSpace,
+                  Expanded(
+                    child: TextField(
+                      controller: _finalController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Final (50)',
                       ),
                     ),
                   ),
                   8.horizontalSpace,
                   Expanded(
                     child: TextField(
-                      controller: finalController,
+                      controller: _quizController,
                       keyboardType: TextInputType.number,
-                      style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-                      decoration: InputDecoration(
-                        labelText: "Final (max 50)",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
-                      ),
-                    ),
-                  ),
-                  8.horizontalSpace,
-                  Expanded(
-                    child: TextField(
-                      controller: quizController,
-                      keyboardType: TextInputType.number,
-                      style: TextStyle(fontSize: 13.sp, color: AppColor.textPrimary),
-                      decoration: InputDecoration(
-                        labelText: "Quiz (max 20)",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
-                      ),
+                      decoration: const InputDecoration(labelText: 'Quiz (20)'),
                     ),
                   ),
                 ],
@@ -141,29 +193,34 @@ class AddSemesterMarksDialog extends ConsumerWidget {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text("Cancel", style: TextStyle(color: AppColor.textMuted, fontSize: 12.sp)),
+                    child: const Text('Cancel'),
                   ),
-                  10.horizontalSpace,
+                  8.horizontalSpace,
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColor.primary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
-                    ),
                     onPressed: () {
-                      final code = codeController.text.trim().isEmpty ? "CSE-101" : codeController.text.trim();
-                      final title = titleController.text.trim().isEmpty ? "Computer Science Fundamentals" : titleController.text.trim();
-                      final credits = int.tryParse(creditController.text.trim()) ?? 3;
-                      final mid = double.tryParse(midtermController.text.trim()) ?? 25.0;
-                      final fn = double.tryParse(finalController.text.trim()) ?? 42.0;
-                      final qz = double.tryParse(quizController.text.trim()) ?? 18.0;
-                      final grade = gradeController.text.trim().toUpperCase().isEmpty ? "A+" : gradeController.text.trim().toUpperCase();
-
-                      double total = mid + fn + qz;
-                      double gp = 4.0;
-                      if (grade == "A") gp = 3.75;
-                      if (grade == "A-") gp = 3.50;
-                      if (grade == "B+") gp = 3.25;
-                      if (grade == "B") gp = 3.00;
+                      final code = _codeController.text.trim().isEmpty
+                          ? 'CSE-101'
+                          : _codeController.text.trim().toUpperCase();
+                      final title = _titleController.text.trim().isEmpty
+                          ? 'Computer Science Course'
+                          : _titleController.text.trim();
+                      final credits =
+                          (int.tryParse(_creditController.text.trim()) ?? 3)
+                              .clamp(1, 6);
+                      final mid =
+                          (double.tryParse(_midtermController.text.trim()) ??
+                                  25.0)
+                              .clamp(0.0, 30.0);
+                      final fn =
+                          (double.tryParse(_finalController.text.trim()) ??
+                                  42.0)
+                              .clamp(0.0, 50.0);
+                      final qz =
+                          (double.tryParse(_quizController.text.trim()) ?? 18.0)
+                              .clamp(0.0, 20.0);
+                      final band =
+                          scale.findByLetter(selectedLetter) ??
+                          scale.bands.first;
 
                       final newCourse = CourseMark(
                         courseCode: code,
@@ -172,22 +229,18 @@ class AddSemesterMarksDialog extends ConsumerWidget {
                         midtermMarks: mid,
                         finalMarks: fn,
                         quizAssignmentMarks: qz,
-                        totalMarks: total,
-                        letterGrade: grade,
-                        gradePoint: gp,
+                        totalMarks: mid + fn + qz,
+                        letterGrade: band.letter,
+                        gradePoint: band.gradePoint,
                       );
 
                       ref.read(marksheetProvider.notifier).addCourseMark(
                             marksheetState.selectedSemester,
                             newCourse,
                           );
-
                       Navigator.of(context).pop();
                     },
-                    child: Text(
-                      "Save to SQLite",
-                      style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.bold, color: AppColor.textOnPrimary),
-                    ),
+                    child: const Text('Save Course'),
                   ),
                 ],
               ),

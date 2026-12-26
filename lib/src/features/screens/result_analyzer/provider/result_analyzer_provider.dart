@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../../features/academic_ocr/data/services/transcript_text_parser.dart';
 import '../../../../core/models/subject_grade_model.dart';
 import '../../../../core/services/database_helper.dart';
 
@@ -42,74 +43,144 @@ class ResultAnalyzerState {
   }
 }
 
+class _TrackArchetype {
+  final String title;
+  final List<String> domains;
+  final List<String> primaryStack;
+  final List<String> tools;
+
+  const _TrackArchetype({
+    required this.title,
+    required this.domains,
+    required this.primaryStack,
+    required this.tools,
+  });
+}
+
+const List<_TrackArchetype> _trackArchetypes = [
+  _TrackArchetype(
+    title: 'Mobile Application Development',
+    domains: ['programming', 'software_engineering', 'design'],
+    primaryStack: [
+      'Dart & Flutter',
+      'Riverpod Clean Architecture',
+      'Supabase & REST APIs',
+      'Responsive UI Systems',
+    ],
+    tools: ['Git & GitHub', 'Figma', 'CI/CD', 'Automated Testing'],
+  ),
+  _TrackArchetype(
+    title: 'Backend & Cloud Engineering',
+    domains: ['databases', 'computer_networks', 'cloud_devops', 'programming'],
+    primaryStack: [
+      'PostgreSQL & SQL',
+      'FastAPI / Node.js',
+      'Docker & Cloud Infrastructure',
+      'Distributed Systems',
+    ],
+    tools: ['Linux', 'Git', 'API Security', 'Terraform'],
+  ),
+  _TrackArchetype(
+    title: 'AI & Machine Learning Engineering',
+    domains: ['ai_ml', 'mathematics', 'statistics', 'algorithms'],
+    primaryStack: [
+      'Python & NumPy/Pandas',
+      'Scikit-learn & XGBoost',
+      'PyTorch & Sentence-Transformers',
+      'FastAPI Model Serving',
+    ],
+    tools: ['Jupyter', 'SQL', 'Docker', 'ML Evaluation'],
+  ),
+  _TrackArchetype(
+    title: 'Full-Stack Software Engineering',
+    domains: ['programming', 'databases', 'software_engineering'],
+    primaryStack: [
+      'TypeScript & React',
+      'Node.js / Python APIs',
+      'PostgreSQL & Supabase',
+      'System Architecture',
+    ],
+    tools: ['Git', 'Docker', 'CI/CD', 'Playwright Testing'],
+  ),
+  _TrackArchetype(
+    title: 'Algorithms & Competitive Systems',
+    domains: ['data_structures', 'algorithms', 'mathematics'],
+    primaryStack: [
+      'C++ / Java / Python',
+      'Advanced Data Structures',
+      'Graph & Dynamic Programming',
+      'Low-Latency Systems',
+    ],
+    tools: ['Git', 'Linux', 'Complexity Profiling'],
+  ),
+  _TrackArchetype(
+    title: 'Cybersecurity Engineering',
+    domains: ['security', 'computer_networks', 'cloud_devops'],
+    primaryStack: [
+      'Network & Cloud Security',
+      'OWASP Application Defense',
+      'Cryptography & IAM',
+      'Security Auditing',
+    ],
+    tools: ['Linux', 'Wireshark', 'Python', 'SIEM'],
+  ),
+];
+
 class ResultAnalyzerNotifier extends Notifier<ResultAnalyzerState> {
   @override
   ResultAnalyzerState build() {
-    _loadFromSQLite();
+    Future.microtask(_loadFromSQLite);
 
-    return const ResultAnalyzerState(
+    const initialSubjects = [
+      SubjectGrade(
+        subjectName: 'Data Structures & Algorithms',
+        grade: 'A+',
+        gpa: 4.00,
+        category: 'Algorithms',
+      ),
+      SubjectGrade(
+        subjectName: 'Object-Oriented Programming',
+        grade: 'A+',
+        gpa: 4.00,
+        category: 'Programming',
+      ),
+      SubjectGrade(
+        subjectName: 'Mobile Application Development',
+        grade: 'A',
+        gpa: 3.75,
+        category: 'Mobile Dev',
+      ),
+      SubjectGrade(
+        subjectName: 'Database Management Systems',
+        grade: 'A-',
+        gpa: 3.50,
+        category: 'Databases',
+      ),
+      SubjectGrade(
+        subjectName: 'Artificial Intelligence',
+        grade: 'B+',
+        gpa: 3.25,
+        category: 'AI & ML',
+      ),
+    ];
+
+    return ResultAnalyzerState(
       isPhotoScanning: false,
       scannedPhotoName: null,
       hasUploadedResults: false,
-      subjects: [
-        SubjectGrade(subjectName: "Data Structures & Algorithms", grade: "A+", gpa: 4.00, category: "Algorithms"),
-        SubjectGrade(subjectName: "Object-Oriented Programming (Dart/Java)", grade: "A+", gpa: 4.00, category: "Software Eng"),
-        SubjectGrade(subjectName: "Mobile Application Development", grade: "A", gpa: 3.75, category: "Mobile Dev"),
-        SubjectGrade(subjectName: "Database Management Systems", grade: "A-", gpa: 3.50, category: "Database"),
-        SubjectGrade(subjectName: "Artificial Intelligence & Neural Nets", grade: "B+", gpa: 3.25, category: "AI & ML"),
-      ],
-      dummyRecommendations: [
+      subjects: initialSubjects,
+      dummyRecommendations: const [
         TechStackRecommendation(
-          careerPathTitle: "Mobile App Engineer (Dummy Preview)",
-          suitabilityScore: 70,
-          primaryTechStack: ["Flutter (Default)", "Dart (Default)", "REST APIs"],
-          complementaryTools: ["Git Preview", "Mock DB"],
-          aiReasoningText: "⚡ Default / Dummy Tech Stack Preview shown. Upload your marksheet via Camera or Gallery to crop & run OCR to unlock your Real AI-Calculated Tech Stack!",
-          strongestSubjects: ["Default Math", "Basic CS"],
-        ),
-        TechStackRecommendation(
-          careerPathTitle: "Full-Stack Web Developer (Dummy Preview)",
-          suitabilityScore: 65,
-          primaryTechStack: ["HTML/CSS", "JavaScript", "Node.js (Default)"],
-          complementaryTools: ["Postman", "Git"],
-          aiReasoningText: "⚡ Default / Dummy Tech Stack Preview. Scan your semester transcript to enable real subject-based matching stored in SQLite.",
-          strongestSubjects: ["Basic Web"],
-        ),
-        TechStackRecommendation(
-          careerPathTitle: "Software Engineer (Dummy Preview)",
-          suitabilityScore: 60,
-          primaryTechStack: ["C++ Core", "Java (Default)", "SQL"],
-          complementaryTools: ["VS Code", "GitHub"],
-          aiReasoningText: "⚡ Default / Dummy Tech Stack Preview. Upload results to calculate verified course strengths.",
-          strongestSubjects: ["General Engineering"],
+          careerPathTitle: 'Preliminary Career Preview',
+          suitabilityScore: 72,
+          primaryTechStack: ['Scan Marksheet or PDF to Unlock'],
+          complementaryTools: ['ML Kit OCR', 'Confidence Review'],
+          aiReasoningText:
+              'Scan a semester marksheet via Camera, Gallery, or PDF to compute data-driven career compatibility from your real course grades.',
+          strongestSubjects: ['Awaiting Verified Transcript'],
         ),
       ],
-      realRecommendations: [
-        TechStackRecommendation(
-          careerPathTitle: "Mobile Application Engineer (Flutter & Native)",
-          suitabilityScore: 96,
-          primaryTechStack: ["Dart Core", "Flutter UI Framework", "Riverpod State Management", "Firebase Auth & Firestore", "RESTful APIs"],
-          complementaryTools: ["Git & GitHub", "Figma to Flutter", "SQLite / Hive Local DB", "CI/CD & Fastlane"],
-          aiReasoningText: "🎯 Verified Real AI Analysis: Outstanding transcript grades in OOP (A+) and Mobile App Development (A) stored in SQLite demonstrate top-tier cross-platform application design capability.",
-          strongestSubjects: ["Data Structures (A+)", "OOP (A+)", "Mobile Dev (A)"],
-        ),
-        TechStackRecommendation(
-          careerPathTitle: "Full-Stack Software Engineer (Node.js & React)",
-          suitabilityScore: 88,
-          primaryTechStack: ["TypeScript & ES6+", "Node.js & Express.js", "React.js Web", "PostgreSQL Database", "Prisma ORM"],
-          complementaryTools: ["Docker Containers", "Postman API Suite", "Redis Caching", "JWT Security"],
-          aiReasoningText: "🎯 Verified Real AI Analysis: High performance in Database Management Systems (A-) and Data Structures makes backend architectural routing and API schema design a natural fit.",
-          strongestSubjects: ["Database Systems (A-)", "OOP (A+)", "Algorithms (A+)"],
-        ),
-        TechStackRecommendation(
-          careerPathTitle: "AI & Machine Learning Developer",
-          suitabilityScore: 82,
-          primaryTechStack: ["Python 3.x", "PyTorch / TensorFlow", "Scikit-Learn Data Pipeline", "Pandas & NumPy", "FastAPI Service"],
-          complementaryTools: ["Jupyter Notebooks", "OpenCV Vision", "HuggingFace Models", "Streamlit Dashboard"],
-          aiReasoningText: "🎯 Verified Real AI Analysis: Solid course achievements in AI & Neural Networks (B+) provide a robust baseline for model fine-tuning and predictive analytics.",
-          strongestSubjects: ["AI & Neural Nets (B+)", "Data Structures (A+)"],
-        ),
-      ],
+      realRecommendations: _computeDynamicRecommendations(initialSubjects),
     );
   }
 
@@ -120,64 +191,152 @@ class ResultAnalyzerNotifier extends Notifier<ResultAnalyzerState> {
         state = state.copyWith(
           subjects: dbSubjects,
           hasUploadedResults: true,
+          realRecommendations: _computeDynamicRecommendations(dbSubjects),
         );
       }
     } catch (e) {
-      debugPrint("SQLite load warning: $e");
+      debugPrint('SQLite load warning: $e');
     }
   }
 
   void markResultsUploaded() {
-    state = state.copyWith(hasUploadedResults: true);
-  }
-
-  void addScannedSubjectsFromOCR(List<SubjectGrade> newSubjects) {
-    final updated = [...newSubjects, ...state.subjects];
     state = state.copyWith(
-      subjects: updated,
       hasUploadedResults: true,
-      isPhotoScanning: false,
+      realRecommendations: _computeDynamicRecommendations(state.subjects),
     );
   }
 
-  void scanPhotoTranscript(String photoFileName) {
-    state = state.copyWith(isPhotoScanning: true, scannedPhotoName: photoFileName);
+  Future<void> addScannedSubjectsFromOCR(
+    List<SubjectGrade> newSubjects,
+  ) async {
+    if (newSubjects.isEmpty) return;
 
-    Future.delayed(const Duration(milliseconds: 1400), () async {
-      final newScannedSubjects = [
-        const SubjectGrade(subjectName: "Advanced Web Technologies", grade: "A", gpa: 3.75, category: "Web Dev"),
-        const SubjectGrade(subjectName: "Software Engineering & Architecture", grade: "A+", gpa: 4.00, category: "Software Eng"),
-      ];
+    final existingMap = <String, SubjectGrade>{
+      for (final s in state.subjects) s.subjectName.toLowerCase(): s,
+    };
 
-      for (var sub in newScannedSubjects) {
-        await DatabaseHelper.instance.insertSubjectGrade(sub);
-      }
+    for (final sub in newSubjects) {
+      existingMap[sub.subjectName.toLowerCase()] = sub;
+      await DatabaseHelper.instance.deleteSubjectByName(sub.subjectName);
+      await DatabaseHelper.instance.insertSubjectGrade(sub);
+    }
 
-      final updated = [...newScannedSubjects, ...state.subjects];
-      state = state.copyWith(
-        isPhotoScanning: false,
-        hasUploadedResults: true,
-        subjects: updated,
-      );
-    });
+    final merged = existingMap.values.toList();
+    state = state.copyWith(
+      subjects: merged,
+      hasUploadedResults: true,
+      isPhotoScanning: false,
+      realRecommendations: _computeDynamicRecommendations(merged),
+    );
   }
 
   Future<void> addManualSubjectGrade(SubjectGrade newSubject) async {
+    await DatabaseHelper.instance.deleteSubjectByName(newSubject.subjectName);
     await DatabaseHelper.instance.insertSubjectGrade(newSubject);
-    final updated = [newSubject, ...state.subjects];
+    final filtered = state.subjects
+        .where(
+          (s) =>
+              s.subjectName.toLowerCase() !=
+              newSubject.subjectName.toLowerCase(),
+        )
+        .toList();
+    final updated = [newSubject, ...filtered];
     state = state.copyWith(
       subjects: updated,
       hasUploadedResults: true,
+      realRecommendations: _computeDynamicRecommendations(updated),
     );
   }
 
   Future<void> removeSubjectGrade(int index) async {
+    if (index < 0 || index >= state.subjects.length) return;
     final target = state.subjects[index];
     await DatabaseHelper.instance.deleteSubjectByName(target.subjectName);
 
     final updated = List<SubjectGrade>.from(state.subjects)..removeAt(index);
-    state = state.copyWith(subjects: updated);
+    state = state.copyWith(
+      subjects: updated,
+      realRecommendations: _computeDynamicRecommendations(updated),
+    );
+  }
+
+  /// Dynamically scores career tracks based on actual verified subject grades
+  /// rather than returning a static hardcoded list (Section 6).
+  static List<TechStackRecommendation> _computeDynamicRecommendations(
+    List<SubjectGrade> subjects,
+  ) {
+    if (subjects.isEmpty) return const [];
+
+    final maxScale = subjects.any((s) => s.gpa > 4.0) ? 10.0 : 4.0;
+    final overallAvgNorm =
+        subjects.fold<double>(
+          0.0,
+          (acc, s) => acc + (s.gpa / maxScale).clamp(0.0, 1.0),
+        ) /
+        subjects.length;
+
+    final scored = <({
+      _TrackArchetype archetype,
+      int score,
+      List<String> topSubjects,
+    })>[];
+
+    for (final arch in _trackArchetypes) {
+      final matching = subjects.where((sub) {
+        final domain = TranscriptTextParser.classifySubjectDomain(
+          sub.category,
+          sub.subjectName,
+        );
+        return arch.domains.contains(domain);
+      }).toList();
+
+      double domainNorm;
+      if (matching.isNotEmpty) {
+        final avgMatch =
+            matching.fold<double>(
+              0.0,
+              (acc, s) => acc + (s.gpa / maxScale).clamp(0.0, 1.0),
+            ) /
+            matching.length;
+        final coverageBonus = (matching.length * 0.03).clamp(0.0, 0.12);
+        domainNorm = (avgMatch * 0.78 + overallAvgNorm * 0.22 + coverageBonus)
+            .clamp(0.45, 0.98);
+      } else {
+        domainNorm = (overallAvgNorm * 0.72).clamp(0.40, 0.78);
+      }
+
+      final sortedMatches = (matching.isNotEmpty ? matching : subjects).toList()
+        ..sort((a, b) => b.gpa.compareTo(a.gpa));
+
+      final strongest = sortedMatches
+          .take(3)
+          .map((s) => '${s.subjectName} (${s.grade})')
+          .toList();
+
+      scored.add((
+        archetype: arch,
+        score: (domainNorm * 100).round(),
+        topSubjects: strongest,
+      ));
+    }
+
+    scored.sort((a, b) => b.score.compareTo(a.score));
+
+    return scored.take(3).map((item) {
+      return TechStackRecommendation(
+        careerPathTitle: item.archetype.title,
+        suitabilityScore: item.score,
+        primaryTechStack: item.archetype.primaryStack,
+        complementaryTools: item.archetype.tools,
+        aiReasoningText:
+            'Calculated from ${subjects.length} verified academic course records. Strong performance in ${item.topSubjects.join(', ')} aligns directly with ${item.archetype.title}.',
+        strongestSubjects: item.topSubjects,
+      );
+    }).toList();
   }
 }
 
-final resultAnalyzerProvider = NotifierProvider<ResultAnalyzerNotifier, ResultAnalyzerState>(ResultAnalyzerNotifier.new);
+final resultAnalyzerProvider =
+    NotifierProvider<ResultAnalyzerNotifier, ResultAnalyzerState>(
+      ResultAnalyzerNotifier.new,
+    );

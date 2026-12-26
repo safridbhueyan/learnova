@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../app/theme/career_track_theme.dart';
+import '../../../../../features/academic_ocr/presentation/utils/academic_scan_actions.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
 import '../../student_profile/provider/student_profile_provider.dart';
 import '../provider/result_analyzer_provider.dart';
@@ -91,7 +93,7 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
                           padding: EdgeInsets.symmetric(vertical: 10.h),
                         ),
                         onPressed: () {
-                          ref.read(resultAnalyzerProvider.notifier).scanPhotoTranscript("camera_scan_marksheet.jpg");
+                          AcademicScanActions.openCameraScanner(context);
                         },
                         icon: Icon(Icons.camera_alt_rounded, size: 16.sp, color: AppColor.textOnPrimary),
                         label: Text(
@@ -109,7 +111,7 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
                           padding: EdgeInsets.symmetric(vertical: 10.h),
                         ),
                         onPressed: () {
-                          ref.read(resultAnalyzerProvider.notifier).scanPhotoTranscript("gallery_marksheet.png");
+                          AcademicScanActions.pickGalleryAndCrop(context);
                         },
                         icon: Icon(Icons.photo_library_rounded, size: 16.sp, color: AppColor.primary),
                         label: Text(
@@ -126,7 +128,7 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
                     onPressed: () {
                       showDialog(
                         context: context,
-                        builder: (context) => ManualGradeDialog(),
+                        builder: (context) => const ManualGradeDialog(),
                       );
                     },
                     icon: Icon(Icons.edit_note_rounded, size: 16.sp, color: AppColor.accent),
@@ -179,6 +181,9 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
           16.verticalSpace,
         ],
         ...analyzerState.activeRecommendations.map((rec) {
+          final trackPalette = CareerTrackThemePalette.forTrackTitle(
+            rec.careerPathTitle,
+          );
           return Container(
             margin: EdgeInsets.only(bottom: 14.h),
             padding: EdgeInsets.all(16.r),
@@ -186,8 +191,10 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
               color: AppColor.cardBg,
               borderRadius: BorderRadius.circular(18.r),
               border: Border.all(
-                color: analyzerState.hasUploadedResults ? AppColor.cardBorder : AppColor.accent.withValues(alpha: 0.3),
-                width: 1.w,
+                color: analyzerState.hasUploadedResults
+                    ? trackPalette.primary.withValues(alpha: 0.35)
+                    : AppColor.accent.withValues(alpha: 0.3),
+                width: 1.2.w,
               ),
             ),
             child: Column(
@@ -196,17 +203,32 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Container(
+                      padding: EdgeInsets.all(8.r),
+                      decoration: BoxDecoration(
+                        gradient: trackPalette.primaryGradient,
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Icon(
+                        trackPalette.icon,
+                        size: 16.sp,
+                        color: AppColor.textOnPrimary,
+                      ),
+                    ),
+                    10.horizontalSpace,
                     Expanded(
                       child: Text(
                         rec.careerPathTitle,
-                        style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
+                        style: TextStyle(fontSize: 14.5.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
                       ),
                     ),
                     8.horizontalSpace,
                     Container(
                       padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                       decoration: BoxDecoration(
-                        color: analyzerState.hasUploadedResults ? AppColor.accent : AppColor.textMuted,
+                        color: analyzerState.hasUploadedResults
+                            ? trackPalette.accent
+                            : AppColor.textMuted,
                         borderRadius: BorderRadius.circular(12.r),
                       ),
                       child: Text(
@@ -224,7 +246,7 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
                 12.verticalSpace,
                 Text(
                   "Recommended Core Tech Stack:",
-                  style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.bold, color: AppColor.primary),
+                  style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.bold, color: trackPalette.primary),
                 ),
                 6.verticalSpace,
                 Wrap(
@@ -234,12 +256,12 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
                     return Container(
                       padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
                       decoration: BoxDecoration(
-                        color: AppColor.primarySubtle,
+                        color: trackPalette.primarySubtle,
                         borderRadius: BorderRadius.circular(8.r),
                       ),
                       child: Text(
-                        "⚡ $tech",
-                        style: TextStyle(fontSize: 10.sp, fontWeight: FontWeight.w600, color: AppColor.primary),
+                        tech,
+                        style: TextStyle(fontSize: 10.sp, fontWeight: FontWeight.w700, color: trackPalette.primary),
                       ),
                     );
                   }).toList(),
@@ -248,23 +270,26 @@ class AIDetectedTechStackWidget extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppColor.primary),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.r)),
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: trackPalette.primary,
+                          foregroundColor: AppColor.textOnPrimary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
                         ),
                         onPressed: () {
                           ref.read(studentProfileProvider.notifier).updateTargetCareer(rec.careerPathTitle);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              backgroundColor: AppColor.primary,
-                              content: Text("Target Career & Tech Stack set to: ${rec.careerPathTitle}"),
+                              backgroundColor: trackPalette.primaryDark,
+                              content: Text("Switched to ${rec.careerPathTitle} • ${trackPalette.label} theme applied!"),
                             ),
                           );
                         },
-                        child: Text(
-                          "Adopt Tech Stack Profile",
-                          style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.bold, color: AppColor.primary),
+                        icon: Icon(Icons.palette_outlined, size: 15.sp),
+                        label: Text(
+                          "Apply Track & Theme (${trackPalette.label})",
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
