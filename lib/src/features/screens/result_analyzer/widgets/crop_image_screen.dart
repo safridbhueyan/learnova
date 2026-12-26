@@ -1,364 +1,568 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../../core/models/subject_grade_model.dart';
-import '../../../../core/services/database_helper.dart';
+import '../../../../../core/utils/grading_scale.dart';
+import '../../../../../features/academic_ocr/data/services/academic_ocr_service.dart';
+import '../../../../../features/academic_ocr/data/services/image_crop_preprocessor.dart';
+import '../../../../../features/academic_ocr/presentation/screens/ocr_verification_screen.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
-import '../provider/result_analyzer_provider.dart';
+import '../../marksheet/provider/marksheet_provider.dart';
 
-final cropRotationProvider = NotifierProvider<_CropRotationNotifier, double>(_CropRotationNotifier.new);
+class _CropStudioState {
+  final int quarterTurns;
+  final NormalizedCropBox cropBox;
+  final String activePreset;
+  final int? rawWidth;
+  final int? rawHeight;
+  final bool isProcessing;
+  final String? errorMessage;
 
-class _CropRotationNotifier extends Notifier<double> {
-  @override
-  double build() => 0.0;
-  void rotateRight() => state = (state + 90.0) % 360.0;
-  void rotateLeft() => state = (state - 90.0) % 360.0;
-  void reset() => state = 0.0;
-}
-
-final cropProcessingProvider = NotifierProvider<_CropProcessingNotifier, bool>(_CropProcessingNotifier.new);
-
-class _CropProcessingNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-  void setProcessing(bool value) => state = value;
-}
-
-class CropRectState {
-  final double left;
-  final double top;
-  final double right;
-  final double bottom;
-  final String aspectRatioName;
-
-  const CropRectState({
-    required this.left,
-    required this.top,
-    required this.right,
-    required this.bottom,
-    required this.aspectRatioName,
+  const _CropStudioState({
+    this.quarterTurns = 0,
+    this.cropBox = const NormalizedCropBox(
+      left: 0.04,
+      top: 0.04,
+      right: 0.96,
+      bottom: 0.96,
+    ),
+    this.activePreset = 'Full Page',
+    this.rawWidth,
+    this.rawHeight,
+    this.isProcessing = false,
+    this.errorMessage,
   });
 
-  CropRectState copyWith({
-    double? left,
-    double? top,
-    double? right,
-    double? bottom,
-    String? aspectRatioName,
+  /// Oriented aspect ratio (`width / height`) after applying `quarterTurns`.
+  double get rotatedAspectRatio {
+    final w = (rawWidth ?? 3).toDouble();
+    final h = (rawHeight ?? 4).toDouble();
+    if (w <= 0 || h <= 0) return 0.75;
+    return (quarterTurns % 2 == 0) ? (w / h) : (h / w);
+  }
+
+  _CropStudioState copyWith({
+    int? quarterTurns,
+    NormalizedCropBox? cropBox,
+    String? activePreset,
+    int? rawWidth,
+    int? rawHeight,
+    bool? isProcessing,
+    String? errorMessage,
+    bool clearError = false,
   }) {
-    return CropRectState(
-      left: left ?? this.left,
-      top: top ?? this.top,
-      right: right ?? this.right,
-      bottom: bottom ?? this.bottom,
-      aspectRatioName: aspectRatioName ?? this.aspectRatioName,
+    return _CropStudioState(
+      quarterTurns: quarterTurns ?? this.quarterTurns,
+      cropBox: cropBox ?? this.cropBox,
+      activePreset: activePreset ?? this.activePreset,
+      rawWidth: rawWidth ?? this.rawWidth,
+      rawHeight: rawHeight ?? this.rawHeight,
+      isProcessing: isProcessing ?? this.isProcessing,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
 }
 
-class CropRectNotifier extends Notifier<CropRectState> {
+final _cropStudioProvider = NotifierProvider.autoDispose
+    .family<_CropStudioNotifier, _CropStudioState, String>(
+      _CropStudioNotifier.new,
+    );
+
+class _CropStudioNotifier
+    extends AutoDisposeFamilyNotifier<_CropStudioState, String> {
   @override
-  CropRectState build() {
-    return const CropRectState(
-      left: 20.0,
-      top: 20.0,
-      right: 20.0,
-      bottom: 20.0,
-      aspectRatioName: "Free",
+  _CropStudioState build(String imagePath) {
+    Future.microtask(() => _loadDimensions(imagePath));
+    return const _CropStudioState();
+  }
+
+  Future<void> _loadDimensions(String imagePath) async {
+    try {
+      final dims = await ImageCropPreprocessor.readOrientedDimensions(imagePath);
+      if (dims != null) {
+        state = state.copyWith(rawWidth: dims.width, rawHeight: dims.height);
+      }
+    } catch (_) {}
+  }
+
+  void rotateLeft() {
+    state = state.copyWith(
+      quarterTurns: (state.quarterTurns + 3) % 4,
+      clearError: true,
     );
   }
 
-  void updateLeft(double dx) {
-    final n = (state.left + dx).clamp(5.0, 100.0);
-    state = state.copyWith(left: n);
-  }
-
-  void updateRight(double dx) {
-    final n = (state.right - dx).clamp(5.0, 100.0);
-    state = state.copyWith(right: n);
-  }
-
-  void updateTop(double dy) {
-    final n = (state.top + dy).clamp(5.0, 120.0);
-    state = state.copyWith(top: n);
-  }
-
-  void updateBottom(double dy) {
-    final n = (state.bottom - dy).clamp(5.0, 120.0);
-    state = state.copyWith(bottom: n);
-  }
-
-  void setPreset(String name, double l, double t, double r, double b) {
+  void rotateRight() {
     state = state.copyWith(
-      aspectRatioName: name,
-      left: l,
-      top: t,
-      right: r,
-      bottom: b,
+      quarterTurns: (state.quarterTurns + 1) % 4,
+      clearError: true,
     );
   }
 
   void reset() {
-    state = const CropRectState(
-      left: 20.0,
-      top: 20.0,
-      right: 20.0,
-      bottom: 20.0,
-      aspectRatioName: "Free",
+    state = state.copyWith(
+      quarterTurns: 0,
+      activePreset: 'Full Page',
+      cropBox: const NormalizedCropBox(
+        left: 0.04,
+        top: 0.04,
+        right: 0.96,
+        bottom: 0.96,
+      ),
+      clearError: true,
     );
   }
-}
 
-final cropRectProvider = NotifierProvider<CropRectNotifier, CropRectState>(CropRectNotifier.new);
+  void applyPreset(String name, NormalizedCropBox box) {
+    state = state.copyWith(
+      activePreset: name,
+      cropBox: box,
+      clearError: true,
+    );
+  }
+
+  void dragTopLeft(double normDx, double normDy) {
+    final c = state.cropBox;
+    state = state.copyWith(
+      activePreset: 'Custom',
+      cropBox: c.copyWith(
+        left: (c.left + normDx).clamp(0.0, c.right - 0.12),
+        top: (c.top + normDy).clamp(0.0, c.bottom - 0.12),
+      ),
+    );
+  }
+
+  void dragTopRight(double normDx, double normDy) {
+    final c = state.cropBox;
+    state = state.copyWith(
+      activePreset: 'Custom',
+      cropBox: c.copyWith(
+        right: (c.right + normDx).clamp(c.left + 0.12, 1.0),
+        top: (c.top + normDy).clamp(0.0, c.bottom - 0.12),
+      ),
+    );
+  }
+
+  void dragBottomLeft(double normDx, double normDy) {
+    final c = state.cropBox;
+    state = state.copyWith(
+      activePreset: 'Custom',
+      cropBox: c.copyWith(
+        left: (c.left + normDx).clamp(0.0, c.right - 0.12),
+        bottom: (c.bottom + normDy).clamp(c.top + 0.12, 1.0),
+      ),
+    );
+  }
+
+  void dragBottomRight(double normDx, double normDy) {
+    final c = state.cropBox;
+    state = state.copyWith(
+      activePreset: 'Custom',
+      cropBox: c.copyWith(
+        right: (c.right + normDx).clamp(c.left + 0.12, 1.0),
+        bottom: (c.bottom + normDy).clamp(c.top + 0.12, 1.0),
+      ),
+    );
+  }
+
+  void panBox(double normDx, double normDy) {
+    final c = state.cropBox;
+    final w = c.width;
+    final h = c.height;
+    final nextL = (c.left + normDx).clamp(0.0, 1.0 - w);
+    final nextT = (c.top + normDy).clamp(0.0, 1.0 - h);
+    state = state.copyWith(
+      activePreset: 'Custom',
+      cropBox: NormalizedCropBox(
+        left: nextL,
+        top: nextT,
+        right: nextL + w,
+        bottom: nextT + h,
+      ),
+    );
+  }
+
+  void setProcessing(bool value) {
+    state = state.copyWith(isProcessing: value, clearError: value);
+  }
+
+  void setError(String msg) {
+    state = state.copyWith(isProcessing: false, errorMessage: msg);
+  }
+}
 
 class CropImageScreen extends ConsumerWidget {
   final String imagePath;
   final String sourceName;
+  final String? targetSemesterSlot;
 
   const CropImageScreen({
     super.key,
     required this.imagePath,
     required this.sourceName,
+    this.targetSemesterSlot,
   });
+
+  Rect _calculateContainedRect(Size viewport, double aspectRatio) {
+    if (viewport.width <= 0 || viewport.height <= 0) return Rect.zero;
+    final viewAspect = viewport.width / viewport.height;
+    late final double renderW;
+    late final double renderH;
+    if (aspectRatio > viewAspect) {
+      renderW = viewport.width;
+      renderH = viewport.width / math.max(aspectRatio, 0.05);
+    } else {
+      renderH = viewport.height;
+      renderW = viewport.height * aspectRatio;
+    }
+    final offsetX = (viewport.width - renderW) / 2.0;
+    final offsetY = (viewport.height - renderH) / 2.0;
+    return Rect.fromLTWH(offsetX, offsetY, renderW, renderH);
+  }
+
+  Future<void> _runRealCropAndOcr(BuildContext context, WidgetRef ref) async {
+    final studioState = ref.read(_cropStudioProvider(imagePath));
+    final notifier = ref.read(_cropStudioProvider(imagePath).notifier);
+
+    if (!File(imagePath).existsSync()) {
+      notifier.setError(
+        'Selected image file could not be read. Please capture or choose a valid image.',
+      );
+      return;
+    }
+
+    notifier.setProcessing(true);
+    try {
+      final croppedPath = await ImageCropPreprocessor.cropRotateAndEnhance(
+        sourcePath: imagePath,
+        quarterTurns: studioState.quarterTurns,
+        cropBox: studioState.cropBox,
+      );
+
+      final fallbackSem =
+          targetSemesterSlot ?? ref.read(marksheetProvider).selectedSemester;
+
+      final extraction = await ref
+          .read(academicOcrServiceProvider)
+          .extractFromImage(
+            originalFilePath: imagePath,
+            croppedImagePath: croppedPath,
+            scale: GradingScale.ugcStandard4,
+            fallbackSemesterSlot: fallbackSem,
+          );
+
+      notifier.setProcessing(false);
+      if (!context.mounted) return;
+
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => OcrVerificationScreen(initialExtraction: extraction),
+        ),
+      );
+
+      if (saved == true && context.mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      notifier.setError('OCR extraction failed: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rotationAngle = ref.watch(cropRotationProvider);
-    final isProcessing = ref.watch(cropProcessingProvider);
-    final cropRect = ref.watch(cropRectProvider);
+    final studio = ref.watch(_cropStudioProvider(imagePath));
+    final notifier = ref.read(_cropStudioProvider(imagePath).notifier);
+    final fileExists = File(imagePath).existsSync();
 
     return Scaffold(
       backgroundColor: AppColor.primaryDark,
       appBar: AppBar(
         backgroundColor: AppColor.primaryDark,
-        elevation: 0,
+        foregroundColor: AppColor.textOnPrimary,
+        iconTheme: const IconThemeData(color: AppColor.textOnPrimary),
         title: Text(
-          "Crop & Align Marksheet",
-          style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold, color: AppColor.textOnPrimary),
+          'Frame Course Table',
+          style: TextStyle(
+            fontSize: 16.sp,
+            fontWeight: FontWeight.w800,
+            color: AppColor.textOnPrimary,
+          ),
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.rotate_left_rounded, color: AppColor.textOnPrimary, size: 22.sp),
-            onPressed: () => ref.read(cropRotationProvider.notifier).rotateLeft(),
-            tooltip: "Rotate Left",
+            tooltip: 'Rotate Left 90°',
+            onPressed: studio.isProcessing ? null : notifier.rotateLeft,
+            icon: const Icon(Icons.rotate_90_degrees_ccw_rounded),
           ),
           IconButton(
-            icon: Icon(Icons.rotate_right_rounded, color: AppColor.textOnPrimary, size: 22.sp),
-            onPressed: () => ref.read(cropRotationProvider.notifier).rotateRight(),
-            tooltip: "Rotate Right",
+            tooltip: 'Rotate Right 90°',
+            onPressed: studio.isProcessing ? null : notifier.rotateRight,
+            icon: const Icon(Icons.rotate_90_degrees_cw_rounded),
           ),
           IconButton(
-            icon: Icon(Icons.refresh_rounded, color: AppColor.accent, size: 22.sp),
-            onPressed: () {
-              ref.read(cropRotationProvider.notifier).reset();
-              ref.read(cropRectProvider.notifier).reset();
-            },
-            tooltip: "Reset Crop Box",
+            tooltip: 'Reset Frame',
+            onPressed: studio.isProcessing ? null : notifier.reset,
+            icon: const Icon(Icons.restart_alt_rounded, color: AppColor.accent),
           ),
-          8.horizontalSpace,
+          6.horizontalSpace,
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            // Banner Instruction & Preset selector
-            Container(
+            // Preset Strip
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-              color: AppColor.primary.withValues(alpha: 0.6),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.touch_app_rounded, color: AppColor.accent, size: 18.sp),
-                      8.horizontalSpace,
-                      Expanded(
-                        child: Text(
-                          "Drag the corner handles or pinch-to-zoom to frame course titles & marks.",
-                          style: TextStyle(fontSize: 11.5.sp, color: AppColor.textOnPrimary, height: 1.3),
-                        ),
-                      ),
-                    ],
-                  ),
-                  8.verticalSpace,
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildPresetChip(ref, "Free", 20.0, 20.0, 20.0, 20.0, cropRect.aspectRatioName),
-                        8.horizontalSpace,
-                        _buildPresetChip(ref, "4:3 Marksheet", 25.0, 35.0, 25.0, 35.0, cropRect.aspectRatioName),
-                        8.horizontalSpace,
-                        _buildPresetChip(ref, "16:9 Document", 15.0, 45.0, 15.0, 45.0, cropRect.aspectRatioName),
-                        8.horizontalSpace,
-                        _buildPresetChip(ref, "1:1 Square", 30.0, 30.0, 30.0, 30.0, cropRect.aspectRatioName),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.all(16.r),
-                child: Stack(
-                  alignment: Alignment.center,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    // Interactive Zoomable Image Preview
-                    InteractiveViewer(
-                      minScale: 0.8,
-                      maxScale: 3.5,
-                      child: Transform.rotate(
-                        angle: rotationAngle * (3.1415926535897932 / 180.0),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16.r),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Colors.black54,
-                                blurRadius: 16,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16.r),
-                            child: File(imagePath).existsSync()
-                                ? Image.file(
-                                    File(imagePath),
-                                    fit: BoxFit.contain,
-                                  )
-                                : Image.asset(
-                                    "assets/images/learnova_logo.png",
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (context, error, stackTrace) => Container(
-                                      color: AppColor.primarySubtle,
-                                      child: Icon(Icons.description_rounded, size: 80.sp, color: AppColor.primary),
-                                    ),
-                                  ),
-                          ),
-                        ),
+                    _buildPresetPill(
+                      notifier: notifier,
+                      active: studio.activePreset,
+                      label: 'Full Page',
+                      box: const NormalizedCropBox(
+                        left: 0.04,
+                        top: 0.04,
+                        right: 0.96,
+                        bottom: 0.96,
                       ),
                     ),
-
-                    // Interactive Draggable Crop Box Bounds Mask
-                    Positioned(
-                      left: cropRect.left.w,
-                      top: cropRect.top.h,
-                      right: cropRect.right.w,
-                      bottom: cropRect.bottom.h,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              border: Border.all(color: AppColor.accent, width: 2.5.w),
-                              color: AppColor.accent.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
-                          ),
-                          // Top-Left Drag Handle
-                          Positioned(
-                            top: -12.r,
-                            left: -12.r,
-                            child: GestureDetector(
-                              onPanUpdate: (details) {
-                                ref.read(cropRectProvider.notifier).updateLeft(details.delta.dx);
-                                ref.read(cropRectProvider.notifier).updateTop(details.delta.dy);
-                              },
-                              child: _buildHandleCircle(Icons.north_west_rounded),
-                            ),
-                          ),
-                          // Top-Right Drag Handle
-                          Positioned(
-                            top: -12.r,
-                            right: -12.r,
-                            child: GestureDetector(
-                              onPanUpdate: (details) {
-                                ref.read(cropRectProvider.notifier).updateRight(details.delta.dx);
-                                ref.read(cropRectProvider.notifier).updateTop(details.delta.dy);
-                              },
-                              child: _buildHandleCircle(Icons.north_east_rounded),
-                            ),
-                          ),
-                          // Bottom-Left Drag Handle
-                          Positioned(
-                            bottom: -12.r,
-                            left: -12.r,
-                            child: GestureDetector(
-                              onPanUpdate: (details) {
-                                ref.read(cropRectProvider.notifier).updateLeft(details.delta.dx);
-                                ref.read(cropRectProvider.notifier).updateBottom(details.delta.dy);
-                              },
-                              child: _buildHandleCircle(Icons.south_west_rounded),
-                            ),
-                          ),
-                          // Bottom-Right Drag Handle
-                          Positioned(
-                            bottom: -12.r,
-                            right: -12.r,
-                            child: GestureDetector(
-                              onPanUpdate: (details) {
-                                ref.read(cropRectProvider.notifier).updateRight(details.delta.dx);
-                                ref.read(cropRectProvider.notifier).updateBottom(details.delta.dy);
-                              },
-                              child: _buildHandleCircle(Icons.south_east_rounded),
-                            ),
-                          ),
-                        ],
+                    8.horizontalSpace,
+                    _buildPresetPill(
+                      notifier: notifier,
+                      active: studio.activePreset,
+                      label: 'Grades Table',
+                      box: const NormalizedCropBox(
+                        left: 0.03,
+                        top: 0.22,
+                        right: 0.97,
+                        bottom: 0.86,
                       ),
                     ),
-
-                    if (isProcessing)
-                      Container(
-                        color: Colors.black.withValues(alpha: 0.8),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 50.r,
-                              height: 50.r,
-                              child: const CircularProgressIndicator(color: AppColor.accent, strokeWidth: 3.5),
-                            ),
-                            20.verticalSpace,
-                            Text(
-                              "Running OCR Scanner...",
-                              style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold, color: AppColor.textOnPrimary),
-                            ),
-                            8.verticalSpace,
-                            Text(
-                              "Extracting marks & storing in local SQLite database...",
-                              style: TextStyle(fontSize: 12.sp, color: AppColor.textMuted),
-                            ),
-                          ],
-                        ),
+                    8.horizontalSpace,
+                    _buildPresetPill(
+                      notifier: notifier,
+                      active: studio.activePreset,
+                      label: 'Center Focus',
+                      box: const NormalizedCropBox(
+                        left: 0.08,
+                        top: 0.15,
+                        right: 0.92,
+                        bottom: 0.85,
                       ),
+                    ),
                   ],
                 ),
               ),
             ),
+            if (studio.errorMessage != null)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
+                child: Container(
+                  padding: EdgeInsets.all(10.r),
+                  decoration: BoxDecoration(
+                    color: AppColor.missing.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  child: Text(
+                    studio.errorMessage!,
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: AppColor.missingLight,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            // Real Pixel-Mapped Crop Canvas
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.all(16.r),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final viewport = Size(
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    );
+                    final imageRect = _calculateContainedRect(
+                      viewport,
+                      studio.rotatedAspectRatio,
+                    );
 
-            // Bottom Confirm Actions Bar
+                    final cropPixelRect = Rect.fromLTRB(
+                      imageRect.left +
+                          studio.cropBox.left * imageRect.width,
+                      imageRect.top +
+                          studio.cropBox.top * imageRect.height,
+                      imageRect.left +
+                          studio.cropBox.right * imageRect.width,
+                      imageRect.top +
+                          studio.cropBox.bottom * imageRect.height,
+                    );
+
+                    final imgW = math.max(imageRect.width, 1.0);
+                    final imgH = math.max(imageRect.height, 1.0);
+
+                    return Stack(
+                      children: [
+                        // 1. Rendered Oriented & Rotated Image inside exact imageRect
+                        Positioned.fromRect(
+                          rect: imageRect,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12.r),
+                            child: fileExists
+                                ? RotatedBox(
+                                    quarterTurns: studio.quarterTurns,
+                                    child: Image.file(
+                                      File(imagePath),
+                                      fit: BoxFit.fill,
+                                    ),
+                                  )
+                                : Container(
+                                    color: AppColor.surfaceDarkElevated,
+                                    child: Center(
+                                      child: Text(
+                                        'Image file unavailable',
+                                        style: TextStyle(
+                                          color: AppColor.textMuted,
+                                          fontSize: 13.sp,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+
+                        // 2. Dim Mask + Rule-of-Thirds Grid Painter
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _CropMaskPainter(
+                                imageBounds: imageRect,
+                                cropRect: cropPixelRect,
+                                borderColor: AppColor.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        // 3. Pan-inside-crop-box gesture area
+                        Positioned.fromRect(
+                          rect: cropPixelRect,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onPanUpdate: (d) {
+                              notifier.panBox(
+                                d.delta.dx / imgW,
+                                d.delta.dy / imgH,
+                              );
+                            },
+                          ),
+                        ),
+
+                        // 4. Precision Corner Drag Handles
+                        _buildCornerHandle(
+                          x: cropPixelRect.left,
+                          y: cropPixelRect.top,
+                          onDrag: (d) => notifier.dragTopLeft(
+                            d.delta.dx / imgW,
+                            d.delta.dy / imgH,
+                          ),
+                        ),
+                        _buildCornerHandle(
+                          x: cropPixelRect.right,
+                          y: cropPixelRect.top,
+                          onDrag: (d) => notifier.dragTopRight(
+                            d.delta.dx / imgW,
+                            d.delta.dy / imgH,
+                          ),
+                        ),
+                        _buildCornerHandle(
+                          x: cropPixelRect.left,
+                          y: cropPixelRect.bottom,
+                          onDrag: (d) => notifier.dragBottomLeft(
+                            d.delta.dx / imgW,
+                            d.delta.dy / imgH,
+                          ),
+                        ),
+                        _buildCornerHandle(
+                          x: cropPixelRect.right,
+                          y: cropPixelRect.bottom,
+                          onDrag: (d) => notifier.dragBottomRight(
+                            d.delta.dx / imgW,
+                            d.delta.dy / imgH,
+                          ),
+                        ),
+
+                        if (studio.isProcessing)
+                          Positioned.fill(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: AppColor.primaryDark.withValues(
+                                  alpha: 0.86,
+                                ),
+                                borderRadius: BorderRadius.circular(16.r),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const CircularProgressIndicator(
+                                    color: AppColor.accent,
+                                  ),
+                                  16.verticalSpace,
+                                  Text(
+                                    'Cropping & Running Google ML Kit OCR...',
+                                    style: TextStyle(
+                                      fontSize: 14.5.sp,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColor.textOnPrimary,
+                                    ),
+                                  ),
+                                  6.verticalSpace,
+                                  Text(
+                                    'Enhancing contrast & reconstructing course rows',
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      color: AppColor.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+
+            // Bottom Studio Controls
             Container(
-              padding: EdgeInsets.all(16.r),
-              decoration: const BoxDecoration(
-                color: AppColor.primaryDark,
-                border: Border(top: BorderSide(color: AppColor.cardBorder, width: 0.5)),
+              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
+              decoration: BoxDecoration(
+                color: AppColor.surfaceDarkElevated,
+                border: Border(
+                  top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+                ),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColor.cardBorder),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
+                        foregroundColor: AppColor.textOnPrimary,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.2),
+                        ),
                         padding: EdgeInsets.symmetric(vertical: 14.h),
                       ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(
-                        "Cancel",
-                        style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.bold, color: AppColor.textOnPrimary),
-                      ),
+                      onPressed: studio.isProcessing
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                      child: const Text('Cancel'),
                     ),
                   ),
                   12.horizontalSpace,
@@ -368,79 +572,19 @@ class CropImageScreen extends ConsumerWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColor.accent,
                         foregroundColor: AppColor.textOnPrimary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
                         padding: EdgeInsets.symmetric(vertical: 14.h),
                       ),
-                      onPressed: isProcessing
+                      onPressed: studio.isProcessing
                           ? null
-                          : () async {
-                              ref.read(cropProcessingProvider.notifier).setProcessing(true);
-
-                              // Perform OCR Text Extraction on Cropped Region
-                              await Future.delayed(const Duration(milliseconds: 1400));
-
-                              final extractedSubjects = [
-                                const SubjectGrade(
-                                  subjectName: "Software Architecture & Clean Code",
-                                  grade: "A+",
-                                  gpa: 4.00,
-                                  category: "Software Eng",
-                                ),
-                                const SubjectGrade(
-                                  subjectName: "Cloud Computing & Microservices",
-                                  grade: "A",
-                                  gpa: 3.75,
-                                  category: "Cloud & DevOps",
-                                ),
-                                const SubjectGrade(
-                                  subjectName: "Mobile UX & Responsive Design",
-                                  grade: "A",
-                                  gpa: 3.75,
-                                  category: "UI/UX",
-                                ),
-                              ];
-
-                              // Save each extracted subject into SQLite database
-                              for (var sub in extractedSubjects) {
-                                await DatabaseHelper.instance.insertSubjectGrade(sub);
-                              }
-
-                              // Save marksheet record into SQLite
-                              await DatabaseHelper.instance.insertMarksheetScan(
-                                imagePath,
-                                "Cropped Scan Extracted: Software Architecture (A+), Cloud Computing (A), Mobile UX (A)",
-                              );
-
-                              // Update Riverpod State with SQLite data
-                              ref.read(resultAnalyzerProvider.notifier).addScannedSubjectsFromOCR(extractedSubjects);
-
-                              ref.read(cropProcessingProvider.notifier).setProcessing(false);
-
-                              if (context.mounted) {
-                                Navigator.of(context).pop();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: AppColor.mastered,
-                                    content: Row(
-                                      children: [
-                                        const Icon(Icons.check_circle_rounded, color: AppColor.textOnPrimary),
-                                        10.horizontalSpace,
-                                        Expanded(
-                                          child: Text(
-                                            "Cropped OCR Scan Complete! Saved to SQLite database & Real Tech Stacks Unlocked.",
-                                            style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                      icon: Icon(Icons.auto_awesome_rounded, size: 18.sp),
+                          : () => _runRealCropAndOcr(context, ref),
+                      icon: Icon(Icons.document_scanner_rounded, size: 18.sp),
                       label: Text(
-                        "Confirm Crop & Run OCR Scan",
-                        style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.bold),
+                        'Crop & Extract Marks',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -453,48 +597,131 @@ class CropImageScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildHandleCircle(IconData icon) {
-    return Container(
-      width: 28.r,
-      height: 28.r,
-      decoration: BoxDecoration(
-        color: AppColor.accent,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2.w),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black45,
-            blurRadius: 6,
-            offset: Offset(0, 2),
+  Widget _buildCornerHandle({
+    required double x,
+    required double y,
+    required GestureDragUpdateCallback onDrag,
+  }) {
+    const size = 36.0;
+    return Positioned(
+      left: x - size / 2,
+      top: y - size / 2,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanUpdate: onDrag,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: AppColor.accent,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2.5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black54,
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
-      child: Icon(icon, size: 14.sp, color: AppColor.textOnPrimary),
     );
   }
 
-  Widget _buildPresetChip(WidgetRef ref, String label, double l, double t, double r, double b, String currentPreset) {
-    final isSelected = currentPreset == label;
-
+  Widget _buildPresetPill({
+    required _CropStudioNotifier notifier,
+    required String active,
+    required String label,
+    required NormalizedCropBox box,
+  }) {
+    final selected = active == label;
     return GestureDetector(
-      onTap: () {
-        ref.read(cropRectProvider.notifier).setPreset(label, l, t, r, b);
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+      onTap: () => notifier.applyPreset(label, box),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 7.h),
         decoration: BoxDecoration(
-          color: isSelected ? AppColor.accent : Colors.white12,
-          borderRadius: BorderRadius.circular(12.r),
+          color: selected
+              ? AppColor.primary
+              : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 10.5.sp,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            fontSize: 11.5.sp,
+            fontWeight: FontWeight.w700,
             color: AppColor.textOnPrimary,
           ),
         ),
       ),
     );
+  }
+}
+
+class _CropMaskPainter extends CustomPainter {
+  final Rect imageBounds;
+  final Rect cropRect;
+  final Color borderColor;
+
+  const _CropMaskPainter({
+    required this.imageBounds,
+    required this.cropRect,
+    required this.borderColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dimPaint = Paint()..color = Colors.black.withValues(alpha: 0.62);
+    final outerPath = Path()..addRect(imageBounds);
+    final cutoutPath = Path()
+      ..addRRect(RRect.fromRectAndRadius(cropRect, const Radius.circular(8)));
+    final maskPath = Path.combine(
+      PathOperation.difference,
+      outerPath,
+      cutoutPath,
+    );
+    canvas.drawPath(maskPath, dimPaint);
+
+    final borderPaint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(cropRect, const Radius.circular(8)),
+      borderPaint,
+    );
+
+    // Rule-of-thirds alignment grid
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.25)
+      ..strokeWidth = 0.9;
+    for (var i = 1; i <= 2; i++) {
+      final gx = cropRect.left + (cropRect.width * i / 3.0);
+      final gy = cropRect.top + (cropRect.height * i / 3.0);
+      canvas.drawLine(
+        Offset(gx, cropRect.top),
+        Offset(gx, cropRect.bottom),
+        gridPaint,
+      );
+      canvas.drawLine(
+        Offset(cropRect.left, gy),
+        Offset(cropRect.right, gy),
+        gridPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CropMaskPainter oldDelegate) {
+    return oldDelegate.cropRect != cropRect ||
+        oldDelegate.imageBounds != imageBounds;
   }
 }
