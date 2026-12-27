@@ -96,7 +96,7 @@ class CareerCardWidget extends StatelessWidget {
               Expanded(
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColor.cardBorder),
+                    side: BorderSide(color: AppColor.cardBorder),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.r)),
                   ),
                   onPressed: onTap,

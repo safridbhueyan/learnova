@@ -52,7 +52,7 @@ class PostScanSkillRevealScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const LearnovaBadgePill(
+                      LearnovaBadgePill(
                         label: 'SCAN ANALYSIS COMPLETE',
                         foregroundColor: AppColor.mastered,
                         backgroundColor: AppColor.masteredLight,

@@ -599,7 +599,7 @@ class OcrVerificationScreen extends ConsumerWidget {
         children: [
           Container(
             padding: EdgeInsets.all(14.r),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColor.primarySubtle,
               shape: BoxShape.circle,
             ),
@@ -830,7 +830,7 @@ class OcrVerificationScreen extends ConsumerWidget {
     final extraction = reviewState.extraction;
     return Container(
       padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColor.surface,
         border: Border(top: BorderSide(color: AppColor.cardBorder)),
       ),

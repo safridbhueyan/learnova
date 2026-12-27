@@ -1,57 +1,80 @@
 import 'package:flutter/material.dart';
 
-/// Modern 2026 Learnova Design Tokens — Obsidian Midnight, Electric Indigo,
-/// and Cyber Emerald Mint on a Cool Porcelain architectural canvas.
+/// Modern 2026 Learnova Design Tokens — dynamically switches between
+/// Porcelain Light and Obsidian Midnight Dark when [isDark] is toggled.
 class AppColor {
+  /// Synchronized by [LearnovaApp] whenever [themeModeProvider] updates.
+  static bool isDark = false;
+
   // Primary Brand Palette — Electric Indigo & Obsidian Midnight
   static const Color primary = Color(0xFF4F46E5); // Electric Indigo
   static const Color primaryDark = Color(0xFF0B0F19); // Obsidian Midnight
   static const Color primaryLight = Color(0xFF6366F1); // Luminous Iris
-  static const Color primarySubtle = Color(0xFFEEF2FF); // Soft Indigo Wash
+  static Color get primarySubtle =>
+      isDark ? const Color(0xFF1E2547) : const Color(0xFFEEF2FF);
 
   // Secondary Accent — Cyber Emerald Mint
   static const Color accent = Color(0xFF10B981); // Cyber Emerald
-  static const Color accentLight = Color(0xFFECFDF5); // Soft Mint Wash
+  static Color get accentLight =>
+      isDark ? const Color(0xFF0F2E26) : const Color(0xFFECFDF5);
   static const Color accentSecondary = Color(0xFF059669); // Deep Emerald
 
-  // Architectural Canvas & Bento Surfaces
-  static const Color background = Color(0xFFF4F6FA); // Cool Porcelain Canvas
-  static const Color surface = Color(0xFFFFFFFF); // Pure White Surface
-  static const Color surfaceLight = Color(0xFFEEF2F7); // Cool Mist Input/Pill
-  static const Color surfaceDarkElevated = Color(0xFF151C2C); // Dark Bento Card
-  static const Color cardBg = Color(0xFFFFFFFF);
-  static const Color cardBorder = Color(0xFFE2E8F0); // 1px Crisp Hairline
+  // Architectural Canvas & Bento Surfaces (Dark-Mode Adaptive)
+  static Color get background =>
+      isDark ? const Color(0xFF0B0F19) : const Color(0xFFF4F6FA);
+  static Color get surface =>
+      isDark ? const Color(0xFF131B2E) : const Color(0xFFFFFFFF);
+  static Color get surfaceLight =>
+      isDark ? const Color(0xFF1A243B) : const Color(0xFFEEF2F7);
+  static const Color surfaceDarkElevated = Color(0xFF151C2C);
+  static Color get cardBg =>
+      isDark ? const Color(0xFF131B2E) : const Color(0xFFFFFFFF);
+  static Color get cardBorder =>
+      isDark ? const Color(0xFF25324D) : const Color(0xFFE2E8F0);
 
   // Semantic Status Tokens
-  static const Color mastered = Color(0xFF059669); // Verified Emerald
-  static const Color masteredLight = Color(0xFFD1FAE5);
-  static const Color strong = Color(0xFF4F46E5); // Electric Indigo
+  static const Color mastered = Color(0xFF10B981); // Verified Emerald
+  static Color get masteredLight =>
+      isDark ? const Color(0xFF0F2E26) : const Color(0xFFD1FAE5);
+  static const Color strong = Color(0xFF6366F1); // Electric Indigo
   static const Color needsImprovement = Color(0xFFF59E0B); // Refined Amber
   static const Color missing = Color(0xFFF43F5E); // Modern Coral Rose
-  static const Color missingLight = Color(0xFFFFE4E6);
-  static const Color warning = Color(0xFFD97706);
-  static const Color warningLight = Color(0xFFFEF3C7);
+  static Color get missingLight =>
+      isDark ? const Color(0xFF3A1622) : const Color(0xFFFFE4E6);
+  static const Color warning = Color(0xFFF59E0B);
+  static Color get warningLight =>
+      isDark ? const Color(0xFF332610) : const Color(0xFFFEF3C7);
   static const Color info = Color(0xFF0EA5E9); // Sky Cyan
-  static const Color infoLight = Color(0xFFE0F2FE);
+  static Color get infoLight =>
+      isDark ? const Color(0xFF102A3E) : const Color(0xFFE0F2FE);
 
   // Role & Skeleton Tokens
   static const Color recruiterAccent = Color(0xFF0D9488);
-  static const Color recruiterSubtle = Color(0xFFCCFBF1);
+  static Color get recruiterSubtle =>
+      isDark ? const Color(0xFF0F2D2B) : const Color(0xFFCCFBF1);
   static const Color adminAccent = Color(0xFF7C3AED);
-  static const Color adminSubtle = Color(0xFFEDE9FE);
-  static const Color shimmerBase = Color(0xFFE2E8F0);
-  static const Color shimmerHighlight = Color(0xFFF8FAFC);
+  static Color get adminSubtle =>
+      isDark ? const Color(0xFF231942) : const Color(0xFFEDE9FE);
+  static Color get shimmerBase =>
+      isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+  static Color get shimmerHighlight =>
+      isDark ? const Color(0xFF334155) : const Color(0xFFF8FAFC);
 
-  // Crisp Slate Text Hierarchy
-  static const Color textPrimary = Color(0xFF0F172A); // Slate 900
-  static const Color textSecondary = Color(0xFF475569); // Slate 600
-  static const Color textMuted = Color(0xFF94A3B8); // Slate 400
+  // Crisp Adaptive Text Hierarchy
+  static Color get textPrimary =>
+      isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  static Color get textSecondary =>
+      isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+  static Color get textMuted =>
+      isDark ? const Color(0xFF94A3B8) : const Color(0xFF94A3B8);
   static const Color textOnPrimary = Color(0xFFFFFFFF);
 
   // Structural & Decorative
-  static const Color chipBackground = Color(0xFFEEF2F7);
-  static const Color divider = Color(0xFFE2E8F0);
-  static const Color shadow = Color(0x0D0F172A); // Soft modern ambient shadow
+  static Color get chipBackground =>
+      isDark ? const Color(0xFF1A243B) : const Color(0xFFEEF2F7);
+  static Color get divider =>
+      isDark ? const Color(0xFF25324D) : const Color(0xFFE2E8F0);
+  static const Color shadow = Color(0x140F172A);
   static const Color glowIndigo = Color(0x334F46E5);
   static const Color transparent = Colors.transparent;
 
@@ -74,15 +97,11 @@ class AppColor {
     end: Alignment.bottomRight,
   );
 
-  static const LinearGradient cardGradient = LinearGradient(
-    colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+  static LinearGradient get cardGradient => LinearGradient(
+    colors: isDark
+        ? const [Color(0xFF131B2E), Color(0xFF0F172A)]
+        : const [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
-}
-
-extension ColorValuesExt on Color {
-  Color withAlphaValue(double alpha) {
-    return withValues(alpha: alpha);
-  }
 }

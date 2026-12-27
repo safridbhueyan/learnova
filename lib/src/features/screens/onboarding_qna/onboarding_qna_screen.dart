@@ -90,7 +90,7 @@ class OnboardingQnaScreen extends ConsumerWidget {
             if (!isLastStep)
               Container(
                 padding: EdgeInsets.all(16.r),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColor.surface,
                   border: Border(top: BorderSide(color: AppColor.cardBorder, width: 1)),
                 ),
@@ -99,7 +99,7 @@ class OnboardingQnaScreen extends ConsumerWidget {
                     if (onboarding.currentStep > 0) ...[
                       OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppColor.cardBorder),
+                          side: BorderSide(color: AppColor.cardBorder),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
                           padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 14.h),
                         ),

@@ -37,7 +37,7 @@ class SubjectGradeListWidget extends ConsumerWidget {
                   children: [
                     Container(
                       padding: EdgeInsets.all(6.r),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppColor.primarySubtle,
                         shape: BoxShape.circle,
                       ),

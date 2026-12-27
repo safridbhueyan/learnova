@@ -68,7 +68,7 @@ class ProfileHeaderWidget extends StatelessWidget {
             ],
           ),
           16.verticalSpace,
-          const Divider(color: AppColor.surfaceLight),
+          Divider(color: AppColor.surfaceLight),
           12.verticalSpace,
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

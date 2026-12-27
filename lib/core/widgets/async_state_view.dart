@@ -25,7 +25,7 @@ class LearnovaSkeletonBox extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius.r),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: [
             AppColor.shimmerBase,
             AppColor.shimmerHighlight,
@@ -91,7 +91,7 @@ class LearnovaEmptyState extends StatelessWidget {
           children: [
             Container(
               padding: EdgeInsets.all(18.r),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColor.primarySubtle,
                 shape: BoxShape.circle,
               ),
@@ -171,7 +171,7 @@ class LearnovaErrorState extends StatelessWidget {
             children: [
               Container(
                 padding: EdgeInsets.all(14.r),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColor.missingLight,
                   shape: BoxShape.circle,
                 ),

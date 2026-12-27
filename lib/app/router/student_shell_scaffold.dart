@@ -55,12 +55,15 @@ class StudentShellScaffold extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
     final palette = ref.watch(activeCareerThemeProvider);
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
       backgroundColor: palette.background,
       extendBody: false,
       body: navigationShell,
-      bottomNavigationBar: Container(
+      bottomNavigationBar: isKeyboardOpen
+          ? null
+          : Container(
         color: palette.background,
         child: SafeArea(
           top: false,

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/career_track_theme.dart';
+import '../../../../app/theme/theme_mode_provider.dart';
 import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../core/widgets/learnova_text_field.dart';
 import '../../../../features/authentication/application/auth_controller.dart';
@@ -420,7 +421,7 @@ class StudentProfileScreen extends ConsumerWidget {
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20.r),
-                  side: const BorderSide(color: AppColor.cardBorder),
+                  side: BorderSide(color: AppColor.cardBorder),
                 ),
                 child: Column(
                   children: [
@@ -439,7 +440,7 @@ class StudentProfileScreen extends ConsumerWidget {
                         semester: marksheet.selectedSemester,
                       ),
                     ),
-                    const Divider(height: 1, color: AppColor.divider),
+                    Divider(height: 1, color: AppColor.divider),
                     _buildSettingsTile(
                       icon: Icons.photo_camera_outlined,
                       iconColor: palette.accentSecondary,
@@ -447,7 +448,7 @@ class StudentProfileScreen extends ConsumerWidget {
                       subtitle: 'Camera or Gallery (max 5 MB)',
                       onTap: () => _showAvatarSourceSheet(context, ref),
                     ),
-                    const Divider(height: 1, color: AppColor.divider),
+                    Divider(height: 1, color: AppColor.divider),
                     _buildSettingsTile(
                       icon: Icons.alternate_email_rounded,
                       iconColor: AppColor.info,
@@ -456,7 +457,7 @@ class StudentProfileScreen extends ConsumerWidget {
                       onTap: () =>
                           _showChangeEmailSheet(context, student.email),
                     ),
-                    const Divider(height: 1, color: AppColor.divider),
+                    Divider(height: 1, color: AppColor.divider),
                     _buildSettingsTile(
                       icon: Icons.lock_outline_rounded,
                       iconColor: AppColor.warning,
@@ -464,7 +465,7 @@ class StudentProfileScreen extends ConsumerWidget {
                       subtitle: 'Update your login password securely',
                       onTap: () => _showChangePasswordSheet(context),
                     ),
-                    const Divider(height: 1, color: AppColor.divider),
+                    Divider(height: 1, color: AppColor.divider),
                     _buildSettingsTile(
                       icon: Icons.palette_outlined,
                       iconColor: palette.primary,
@@ -473,7 +474,52 @@ class StudentProfileScreen extends ConsumerWidget {
                           '${student.targetCareer} (${palette.label} theme)',
                       onTap: () => context.go(AppRoutes.career),
                     ),
-                    const Divider(height: 1, color: AppColor.divider),
+                    Divider(height: 1, color: AppColor.divider),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 4.h,
+                      ),
+                      secondary: Container(
+                        padding: EdgeInsets.all(8.r),
+                        decoration: BoxDecoration(
+                          color: palette.primarySubtle,
+                          borderRadius: BorderRadius.circular(10.r),
+                        ),
+                        child: Icon(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? Icons.dark_mode_rounded
+                              : Icons.light_mode_rounded,
+                          size: 18.sp,
+                          color: palette.primary,
+                        ),
+                      ),
+                      title: Text(
+                        'Dark Mode',
+                        style: TextStyle(
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w700,
+                          color: AppColor.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        Theme.of(context).brightness == Brightness.dark
+                            ? 'Obsidian Midnight Dark Theme active'
+                            : 'Switch between Light & Obsidian Dark',
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          color: AppColor.textSecondary,
+                        ),
+                      ),
+                      value: ref.watch(themeModeProvider) == ThemeMode.dark,
+                      activeThumbColor: palette.primary,
+                      onChanged: (isDark) => ref
+                          .read(themeModeProvider.notifier)
+                          .setThemeMode(
+                            isDark ? ThemeMode.dark : ThemeMode.light,
+                          ),
+                    ),
+                    Divider(height: 1, color: AppColor.divider),
                     SwitchListTile(
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 14.w,
@@ -510,6 +556,77 @@ class StudentProfileScreen extends ConsumerWidget {
                       onChanged: (val) => ref
                           .read(profileSettingsProvider.notifier)
                           .toggleDiscoverability(val),
+                    ),
+                    Divider(height: 1, color: AppColor.divider),
+                    ListTile(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 4.h,
+                      ),
+                      leading: Container(
+                        padding: EdgeInsets.all(8.r),
+                        decoration: BoxDecoration(
+                          color: AppColor.missingLight,
+                          borderRadius: BorderRadius.circular(10.r),
+                        ),
+                        child: Icon(
+                          Icons.logout_rounded,
+                          size: 18.sp,
+                          color: AppColor.missing,
+                        ),
+                      ),
+                      title: Text(
+                        'Log Out',
+                        style: TextStyle(
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColor.missing,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Sign out of your Learnova account',
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          color: AppColor.textSecondary,
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColor.missing,
+                        size: 20.sp,
+                      ),
+                      onTap: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Log Out of Learnova?'),
+                            content: const Text(
+                              'You will need to sign in again to access your career recommendations, marksheets, and saved profile.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(false),
+                                child: const Text('Cancel'),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColor.missing,
+                                  foregroundColor: AppColor.textOnPrimary,
+                                ),
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(true),
+                                child: const Text('Log Out'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          await ref
+                              .read(authControllerProvider.notifier)
+                              .signOut();
+                        }
+                      },
                     ),
                   ],
                 ),

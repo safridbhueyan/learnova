@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/features/screens/student_profile/provider/student_profile_provider.dart';
+import 'theme_mode_provider.dart';
 
 /// Signature visual theme palette assigned to each Learnova career track.
 /// Switching the active career track smoothly transforms the entire app theme.
@@ -330,13 +331,34 @@ class CareerTrackThemePalette {
     }
     return mobile;
   }
+
+  /// Dark-mode adaptation preserving this career track's signature primary & accent hues.
+  CareerTrackThemePalette toDark() {
+    return CareerTrackThemePalette(
+      slug: slug,
+      label: label,
+      icon: icon,
+      primary: primaryLight,
+      primaryDark: primaryDark,
+      primaryLight: primaryLight,
+      primarySubtle: primary.withValues(alpha: 0.18),
+      accent: accent,
+      accentLight: accent.withValues(alpha: 0.16),
+      accentSecondary: accent,
+      background: const Color(0xFF0B0F19),
+      primaryGradient: primaryGradient,
+      heroGradient: heroGradient,
+    );
+  }
 }
 
 /// Reactive Riverpod provider returning the active [CareerTrackThemePalette]
-/// for the student's currently selected target career track.
+/// for the student's currently selected target career track and dark/light mode.
 final activeCareerThemeProvider = Provider<CareerTrackThemePalette>((ref) {
   final targetCareer = ref.watch(
     studentProfileProvider.select((s) => s.targetCareer),
   );
-  return CareerTrackThemePalette.forTrackTitle(targetCareer);
+  final mode = ref.watch(themeModeProvider);
+  final base = CareerTrackThemePalette.forTrackTitle(targetCareer);
+  return mode == ThemeMode.dark ? base.toDark() : base;
 });

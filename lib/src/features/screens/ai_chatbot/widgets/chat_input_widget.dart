@@ -39,7 +39,7 @@ class _ChatInputWidgetState extends ConsumerState<ChatInputWidget> {
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColor.surface,
         border: Border(
           top: BorderSide(color: AppColor.cardBorder, width: 1),

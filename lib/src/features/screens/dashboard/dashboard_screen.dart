@@ -6,8 +6,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/career_track_theme.dart';
+import '../../../../app/theme/theme_mode_provider.dart';
 import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../features/academic_ocr/presentation/utils/academic_scan_actions.dart';
+import '../../../../features/assessments/presentation/screens/skill_quiz_studio_screen.dart';
+import '../../../../features/coding_lab/presentation/screens/mobile_code_lab_screen.dart';
+import '../../../../features/student_hub/presentation/screens/student_hub_screen.dart';
+import '../../../../features/study_help/presentation/screens/study_help_screen.dart';
 import '../../../../features/authentication/application/auth_controller.dart';
 import '../../../../features/authentication/domain/entities/auth_session_state.dart';
 import '../../../../features/learning/presentation/screens/learn_hub_screen.dart';
@@ -195,22 +200,70 @@ class DashboardScreen extends ConsumerWidget {
                       accentBg: AppColor.accentLight,
                       title:
                           '${summary.completedRoadmapItems}/${summary.totalRoadmapItems} Modules',
-                      subtitle: 'Structured Roadmap',
+                      subtitle: 'Stack Roadmap',
                       onTap: () {
                         ref.read(learnHubTabProvider.notifier).setTab(0);
                         context.go(AppRoutes.learn);
                       },
                     ),
                     _buildWorkspaceCard(
-                      id: 'ws_youtube',
-                      icon: Icons.play_circle_outline_rounded,
+                      id: 'ws_student_hub',
+                      icon: Icons.storefront_rounded,
+                      accentColor: AppColor.mastered,
+                      accentBg: AppColor.masteredLight,
+                      title: 'Student Hub',
+                      subtitle: 'Gigs, Bids & Wallet',
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const StudentHubScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildWorkspaceCard(
+                      id: 'ws_study_help',
+                      icon: Icons.menu_book_rounded,
+                      accentColor: AppColor.missing,
+                      accentBg: AppColor.missingLight,
+                      title: 'Study Help',
+                      subtitle: 'Retakes, Outlines & Notes',
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const StudyHelpScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildWorkspaceCard(
+                      id: 'ws_code_lab',
+                      icon: Icons.terminal_rounded,
+                      accentColor: AppColor.primary,
+                      accentBg: AppColor.primarySubtle,
+                      title: 'Code Compiler',
+                      subtitle: 'Basic to Advanced',
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MobileCodeLabScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildWorkspaceCard(
+                      id: 'ws_quiz_studio',
+                      icon: Icons.psychology_alt_rounded,
                       accentColor: AppColor.info,
                       accentBg: AppColor.infoLight,
-                      title: 'Curated Playlists',
-                      subtitle: 'YouTube Learning',
+                      title: 'Quiz & Mock AI',
+                      subtitle: 'Skill Assessment',
                       onTap: () {
-                        ref.read(learnHubTabProvider.notifier).setTab(1);
-                        context.go(AppRoutes.learn);
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SkillQuizStudioScreen(),
+                          ),
+                        );
                       },
                     ),
                     _buildWorkspaceCard(
@@ -230,35 +283,6 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign Out of Learnova?'),
-        content: const Text(
-          'You will need to sign in again to access your career recommendations, marksheets, and saved profile.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColor.missing,
-              foregroundColor: AppColor.textOnPrimary,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Sign Out'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await ref.read(authControllerProvider.notifier).signOut();
-    }
   }
 
   Widget _buildCommandBar(
@@ -334,7 +358,7 @@ class DashboardScreen extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 18.sp.clamp(16.0, 22.0),
                   fontWeight: FontWeight.w800,
-                  color: AppColor.textPrimary,
+                  color: Theme.of(context).colorScheme.onSurface,
                   letterSpacing: -0.4,
                 ),
               ),
@@ -344,12 +368,26 @@ class DashboardScreen extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 11.5.sp,
                   fontWeight: FontWeight.w500,
-                  color: AppColor.textSecondary,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF94A3B8)
+                      : AppColor.textSecondary,
                 ),
               ),
             ],
           ),
         ),
+        _buildTopIconPill(
+          icon: Theme.of(context).brightness == Brightness.dark
+              ? Icons.light_mode_rounded
+              : Icons.dark_mode_rounded,
+          tooltip: Theme.of(context).brightness == Brightness.dark
+              ? 'Switch to Light Mode'
+              : 'Switch to Dark Mode',
+          onTap: () => ref
+              .read(themeModeProvider.notifier)
+              .toggleLightDark(Theme.of(context).brightness),
+        ),
+        8.horizontalSpace,
         _buildTopIconPill(
           icon: Icons.chat_bubble_outline_rounded,
           tooltip: 'AI Career Advisor',
@@ -361,13 +399,6 @@ class DashboardScreen extends ConsumerWidget {
           tooltip: 'Notifications',
           onTap: () => context.push(AppRoutes.notifications),
         ),
-        8.horizontalSpace,
-        _buildTopIconPill(
-          icon: Icons.logout_rounded,
-          tooltip: 'Sign Out',
-          iconColor: AppColor.missing,
-          onTap: () => _confirmSignOut(context, ref),
-        ),
       ],
     );
   }
@@ -376,7 +407,7 @@ class DashboardScreen extends ConsumerWidget {
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
-    Color iconColor = AppColor.textPrimary,
+    Color? iconColor,
   }) {
     return Tooltip(
       message: tooltip,
@@ -391,7 +422,7 @@ class DashboardScreen extends ConsumerWidget {
             borderRadius: BorderRadius.circular(12.r),
             border: Border.all(color: AppColor.cardBorder),
           ),
-          child: Icon(icon, size: 18.sp, color: iconColor),
+          child: Icon(icon, size: 18.sp, color: iconColor ?? AppColor.textPrimary),
         ),
       ),
     );

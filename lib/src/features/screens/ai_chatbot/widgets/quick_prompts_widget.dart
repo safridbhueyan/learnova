@@ -26,7 +26,7 @@ class QuickPromptsWidget extends ConsumerWidget {
             padding: EdgeInsets.only(right: 8.w),
             child: ActionChip(
               backgroundColor: AppColor.cardBg,
-              side: const BorderSide(color: AppColor.cardBorder, width: 1),
+              side: BorderSide(color: AppColor.cardBorder, width: 1),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
               label: Text(
                 prompt,

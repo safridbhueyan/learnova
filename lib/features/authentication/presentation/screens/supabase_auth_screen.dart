@@ -793,7 +793,7 @@ class _SupabaseAuthScreenState extends ConsumerState<SupabaseAuthScreen> {
       children: [
         Container(
           padding: EdgeInsets.all(16.r),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColor.primarySubtle,
             shape: BoxShape.circle,
           ),

@@ -39,7 +39,7 @@ class AdminPortalShellScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const LearnovaBadgePill(
+                LearnovaBadgePill(
                   label: 'Administrator Access',
                   foregroundColor: AppColor.adminAccent,
                   backgroundColor: AppColor.adminSubtle,
