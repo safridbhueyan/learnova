@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../app/theme/career_track_theme.dart';
 import '../../../../core/theme/theme_extension/color_scheme.dart';
 import '../provider/learning_resources_provider.dart';
 
@@ -9,58 +10,75 @@ class CategoryChipFilter extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final activeCategory = ref.watch(learningResourcesProvider.select((s) => s.activeCategory));
+    final state = ref.watch(learningResourcesProvider);
+    final palette = ref.watch(activeCareerThemeProvider);
+    final categories = LearningResourcesNotifier.stackCategories;
 
-    final categories = [
-      "All",
-      "Flutter & Dart",
-      "Riverpod",
-      "Clean Architecture",
-      "REST API & Dio",
-      "Testing",
-      "Firebase & Cloud",
-    ];
-
-    return SizedBox(
-      height: 38.h,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: categories.length,
-        separatorBuilder: (context, index) => 8.horizontalSpace,
-        itemBuilder: (context, index) {
-          final cat = categories[index];
-          final isSelected = activeCategory == cat;
-
-          return InkWell(
-            onTap: () {
-              ref.read(learningResourcesProvider.notifier).setCategory(cat);
-            },
-            borderRadius: BorderRadius.circular(20.r),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColor.primary : AppColor.chipBackground,
-                borderRadius: BorderRadius.circular(20.r),
-                border: Border.all(
-                  color: isSelected ? AppColor.primary : AppColor.cardBorder,
-                  width: 1.w,
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  cat,
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? AppColor.textOnPrimary : AppColor.textSecondary,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: categories.map((cat) {
+          final isSelected = state.activeCategory == cat;
+          final count = state.tutorialsForCategory(cat).length;
+          return Padding(
+            padding: EdgeInsets.only(right: 8.w),
+            child: GestureDetector(
+              onTap: () {
+                ref.read(learningResourcesProvider.notifier).setCategory(cat);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 8.h),
+                decoration: BoxDecoration(
+                  color: isSelected ? palette.primary : AppColor.surface,
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(
+                    color: isSelected ? palette.primary : AppColor.cardBorder,
                   ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      cat,
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? AppColor.textOnPrimary
+                            : AppColor.textSecondary,
+                      ),
+                    ),
+                    6.horizontalSpace,
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 6.w,
+                        vertical: 1.5.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? Colors.white.withValues(alpha: 0.22)
+                            : AppColor.surfaceLight,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 10.sp,
+                          fontWeight: FontWeight.w800,
+                          color: isSelected
+                              ? AppColor.textOnPrimary
+                              : AppColor.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           );
-        },
+        }).toList(),
       ),
     );
   }

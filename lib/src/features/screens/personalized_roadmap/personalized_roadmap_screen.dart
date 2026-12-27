@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -6,7 +7,9 @@ import '../../../../app/theme/career_track_theme.dart';
 import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../features/learning/application/skill_roadmap_lock_provider.dart';
 import '../../../core/animations/app_animations.dart';
+import '../../../core/models/learning_resource_model.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
+import '../learning_resources/widgets/video_player_modal.dart';
 import '../student_profile/provider/student_profile_provider.dart';
 
 /// Interactive visual Skill Roadmap Map with STRICT sequential tutorial locking.
@@ -84,23 +87,40 @@ class PersonalizedRoadmapScreen extends ConsumerWidget {
               ),
               16.verticalSpace,
               Container(
-                padding: EdgeInsets.all(14.r),
+                padding: EdgeInsets.all(12.r),
                 decoration: BoxDecoration(
                   color: palette.primarySubtle,
                   borderRadius: BorderRadius.circular(16.r),
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      padding: EdgeInsets.all(10.r),
-                      decoration: BoxDecoration(
-                        color: palette.primary,
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                      child: Icon(
-                        Icons.play_arrow_rounded,
-                        color: AppColor.textOnPrimary,
-                        size: 22.sp,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10.r),
+                      child: SizedBox(
+                        width: 88.w,
+                        height: 54.h,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            CachedNetworkImage(
+                              imageUrl: node.thumbnailUrl,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, _, _) => Container(
+                                color: palette.primary,
+                              ),
+                            ),
+                            Container(
+                              color: Colors.black.withValues(alpha: 0.28),
+                              child: Center(
+                                child: Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 24.sp,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     12.horizontalSpace,
@@ -110,17 +130,21 @@ class PersonalizedRoadmapScreen extends ConsumerWidget {
                         children: [
                           Text(
                             node.tutorialTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13.sp,
+                              fontSize: 12.5.sp,
                               fontWeight: FontWeight.w800,
                               color: AppColor.textPrimary,
                             ),
                           ),
-                          2.verticalSpace,
+                          3.verticalSpace,
                           Text(
                             '${node.tutorialChannel} • ${node.tutorialDuration}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5.sp,
+                              fontSize: 11.sp,
                               color: AppColor.textSecondary,
                             ),
                           ),
@@ -133,9 +157,30 @@ class PersonalizedRoadmapScreen extends ConsumerWidget {
               16.verticalSpace,
               LearnovaOutlinedButton(
                 id: 'watch_tutorial_${node.id}',
-                label: 'Watch Tutorial on YouTube',
-                leadingIcon: Icons.open_in_new_rounded,
+                label: 'Watch Tutorial In-App',
+                leadingIcon: Icons.play_circle_fill_rounded,
                 onPressed: () async {
+                  if (node.videoId.isNotEmpty && sheetContext.mounted) {
+                    await VideoPlayerModal.open(
+                      sheetContext,
+                      tutorial: LearningResourceModel(
+                        id: node.id,
+                        videoId: node.videoId,
+                        title: node.tutorialTitle,
+                        channelName: node.tutorialChannel,
+                        category: node.levelLabel,
+                        duration: node.tutorialDuration,
+                        difficulty: node.levelLabel,
+                        youtubeUrl: node.tutorialUrl,
+                        playlistUrl: node.playlistUrl,
+                        views: 'Skill Roadmap Step ${node.stepNumber}',
+                        rating: 4.9,
+                        keyTopics: [node.levelLabel],
+                        summary: node.description,
+                      ),
+                    );
+                    return;
+                  }
                   final uri = Uri.tryParse(node.tutorialUrl);
                   if (uri != null) {
                     await launchUrl(uri, mode: LaunchMode.externalApplication);
