@@ -284,6 +284,95 @@ class GeminiAiService {
     throw Exception('Unable to analyze slide image right now: $lastError');
   }
 
+  /// Multimodal Vision OCR extractor for university class routines / timetables.
+  /// Extracts day-wise schedule entries (day, course_code, course_title, time_slot, room, professor).
+  Future<List<Map<String, dynamic>>> extractClassRoutineFromImage({
+    required Uint8List imageBytes,
+    String mimeType = 'image/jpeg',
+  }) async {
+    if (!isConfigured) {
+      throw StateError('Learnova AI API key is not configured.');
+    }
+
+    final b64 = base64Encode(imageBytes);
+    const instruction =
+        'Extract EVERY class from this university semester routine / timetable image.\n'
+        'IMPORTANT: If a single Course Code / Course Title / Teacher Code spans MULTIPLE merged Day/Room/Time rows '
+        '(for example, one course having both a Thu row and a Tue row), output a SEPARATE JSON object for EACH day row!\n'
+        'Use Teacher Code or instructor name for "professor". Pad single-digit minutes (e.g. 10:0 AM -> 10:00 AM).\n'
+        'Return ONLY raw JSON (no markdown fences) in this exact format:\n'
+        '{\n'
+        '  "classes": [\n'
+        '    {\n'
+        '      "day": "Thursday",\n'
+        '      "course_code": "CSE 421",\n'
+        '      "course_title": "Neural Networks",\n'
+        '      "time_slot": "09:01 AM - 10:00 AM",\n'
+        '      "room": "Room 509",\n'
+        '      "professor": "Faculty AGCSE"\n'
+        '    }\n'
+        '  ]\n'
+        '}\n'
+        'Normalize day names to full English weekday names (Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday).';
+
+    Object? lastError;
+
+    for (final model in _fallbackModels) {
+      try {
+        final url =
+            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$_apiKey';
+        final response = await _dio.post<Map<String, dynamic>>(
+          url,
+          data: {
+            'contents': [
+              {
+                'role': 'user',
+                'parts': [
+                  {'text': instruction},
+                  {
+                    'inline_data': {
+                      'mime_type': mimeType,
+                      'data': b64,
+                    },
+                  },
+                ],
+              },
+            ],
+            'generationConfig': {
+              'temperature': 0.1,
+              'maxOutputTokens': 2400,
+            },
+          },
+        );
+
+        final rawText = _extractText(response.data);
+        if (rawText != null && rawText.trim().isNotEmpty) {
+          final startIdx = rawText.indexOf('{');
+          final endIdx = rawText.lastIndexOf('}');
+          if (startIdx >= 0 && endIdx > startIdx) {
+            final jsonSlice = rawText.substring(startIdx, endIdx + 1);
+            final decoded = jsonDecode(jsonSlice);
+            if (decoded is Map<String, dynamic> && decoded['classes'] is List) {
+              return (decoded['classes'] as List)
+                  .whereType<Map<String, dynamic>>()
+                  .toList();
+            }
+          }
+        }
+      } on DioException catch (e) {
+        lastError = e;
+        final status = e.response?.statusCode ?? 0;
+        if (status == 401 || status == 403) {
+          throw Exception('Learnova AI authentication error ($status).');
+        }
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    throw Exception('Unable to read routine image right now: $lastError');
+  }
+
   String? _extractText(Map<String, dynamic>? data) {
     final candidates = data?['candidates'] as List<dynamic>?;
     if (candidates == null || candidates.isEmpty) return null;

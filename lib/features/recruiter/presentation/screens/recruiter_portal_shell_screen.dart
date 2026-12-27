@@ -1,8 +1,10 @@
+import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/constants/enums.dart';
 import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../authentication/application/auth_controller.dart';
 import '../../application/job_ecosystem_provider.dart';
@@ -156,6 +158,60 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
     });
   }
 
+  Future<void> _pickCompanyLogoQuick(
+    BuildContext context,
+    WidgetRef ref,
+    RecruiterCompanyProfile current,
+  ) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColor.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 16.w),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded),
+                title: const Text('Choose Company Logo from Gallery'),
+                onTap: () => Navigator.of(sheetCtx).pop(ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded),
+                title: const Text('Take Photo with Camera'),
+                onTap: () => Navigator.of(sheetCtx).pop(ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null) return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        ref.read(jobEcosystemProvider.notifier).updateCompanyProfile(
+              current.copyWith(logoPath: picked.path),
+            );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: AppColor.primaryDark,
+              content: Text('Company logo updated across your job posts!'),
+            ),
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> _showEditCompanyDialog(
     BuildContext context,
     WidgetRef ref,
@@ -165,6 +221,19 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
     final industryCtrl = TextEditingController(text: current.industry);
     final hqCtrl = TextEditingController(text: current.headquarters);
     final webCtrl = TextEditingController(text: current.website);
+    final logoPathNotifier = ValueNotifier<String?>(current.logoPath);
+
+    Future<void> pickLogo(ImageSource source) async {
+      try {
+        final picked = await ImagePicker().pickImage(
+          source: source,
+          imageQuality: 85,
+        );
+        if (picked != null) {
+          logoPathNotifier.value = picked.path;
+        }
+      } catch (_) {}
+    }
 
     final saved = await showDialog<bool>(
       context: context,
@@ -174,6 +243,60 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ValueListenableBuilder<String?>(
+                valueListenable: logoPathNotifier,
+                builder: (_, path, _) {
+                  final hasFile =
+                      path != null &&
+                      path.isNotEmpty &&
+                      File(path).existsSync();
+                  return Column(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16.r),
+                        child: Container(
+                          width: 68.r,
+                          height: 68.r,
+                          color: AppColor.recruiterSubtle,
+                          child: hasFile
+                              ? Image.file(File(path), fit: BoxFit.cover)
+                              : Icon(
+                                  Icons.business_rounded,
+                                  size: 32.r,
+                                  color: AppColor.recruiterAccent,
+                                ),
+                        ),
+                      ),
+                      8.verticalSpace,
+                      Wrap(
+                        spacing: 6.w,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => pickLogo(ImageSource.gallery),
+                            icon: Icon(Icons.photo_library_rounded, size: 15.r),
+                            label: const Text('Gallery'),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => pickLogo(ImageSource.camera),
+                            icon: Icon(Icons.camera_alt_rounded, size: 15.r),
+                            label: const Text('Camera'),
+                          ),
+                          if (hasFile)
+                            TextButton(
+                              onPressed: () => logoPathNotifier.value = null,
+                              child: const Text(
+                                'Remove',
+                                style: TextStyle(color: AppColor.missing),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+              8.verticalSpace,
               TextField(
                 controller: nameCtrl,
                 decoration: const InputDecoration(labelText: 'Company Name'),
@@ -213,12 +336,15 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
     );
 
     if (saved == true) {
+      final newLogo = logoPathNotifier.value;
       ref.read(jobEcosystemProvider.notifier).updateCompanyProfile(
             current.copyWith(
               companyName: nameCtrl.text.trim(),
               industry: industryCtrl.text.trim(),
               headquarters: hqCtrl.text.trim(),
               website: webCtrl.text.trim(),
+              logoPath: newLogo,
+              clearLogo: newLogo == null,
             ),
           );
     }
@@ -228,6 +354,7 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
       industryCtrl.dispose();
       hqCtrl.dispose();
       webCtrl.dispose();
+      logoPathNotifier.dispose();
     });
   }
 
@@ -236,13 +363,6 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
     final profile = ref.watch(currentUserProfileProvider);
     final ecosystem = ref.watch(jobEcosystemProvider);
     final ui = ref.watch(_recruiterUiProvider);
-
-    final verification =
-        profile?.recruiterVerificationStatus ??
-        RecruiterVerificationStatus.pending;
-    final isVerified =
-        verification == RecruiterVerificationStatus.verified ||
-        ecosystem.companyProfile.verifiedOverride;
 
     return Scaffold(
       backgroundColor: AppColor.background,
@@ -290,7 +410,6 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
           ref,
           profileName: profile?.fullName ?? 'Recruiter',
           profileEmail: profile?.email ?? '',
-          isVerified: isVerified,
           ecosystem: ecosystem,
         ),
         1 => _buildJobsTab(context, ref, ecosystem: ecosystem),
@@ -359,7 +478,6 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
     WidgetRef ref, {
     required String profileName,
     required String profileEmail,
-    required bool isVerified,
     required JobEcosystemState ecosystem,
   }) {
     final activeJobs = ecosystem.jobs.where((j) => j.isActive).length;
@@ -395,40 +513,11 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
                 Row(
                   children: [
                     LearnovaBadgePill(
-                      label: isVerified
-                          ? 'VERIFIED RECRUITER'
-                          : 'PENDING VERIFICATION',
-                      foregroundColor: isVerified
-                          ? AppColor.mastered
-                          : AppColor.warning,
-                      backgroundColor: isVerified
-                          ? AppColor.masteredLight
-                          : AppColor.warningLight,
-                      icon: isVerified
-                          ? Icons.verified_rounded
-                          : Icons.hourglass_top_rounded,
+                      label: 'VERIFIED RECRUITER',
+                      foregroundColor: AppColor.mastered,
+                      backgroundColor: AppColor.masteredLight,
+                      icon: Icons.verified_rounded,
                     ),
-                    const Spacer(),
-                    if (!isVerified)
-                      TextButton(
-                        onPressed: () {
-                          ref
-                              .read(jobEcosystemProvider.notifier)
-                              .updateCompanyProfile(
-                                ecosystem.companyProfile.copyWith(
-                                  verifiedOverride: true,
-                                ),
-                              );
-                        },
-                        child: Text(
-                          'Demo Verify',
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
                 12.verticalSpace,
@@ -532,20 +621,80 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.business_rounded,
-                      color: AppColor.recruiterAccent,
-                      size: 20.r,
+                    GestureDetector(
+                      onTap: () => _pickCompanyLogoQuick(
+                        context,
+                        ref,
+                        ecosystem.companyProfile,
+                      ),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12.r),
+                            child: Container(
+                              width: 46.r,
+                              height: 46.r,
+                              color: AppColor.recruiterSubtle,
+                              child: ecosystem.companyProfile.logoPath != null &&
+                                      File(
+                                        ecosystem.companyProfile.logoPath!,
+                                      ).existsSync()
+                                  ? Image.file(
+                                      File(ecosystem.companyProfile.logoPath!),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Icon(
+                                      Icons.business_rounded,
+                                      color: AppColor.recruiterAccent,
+                                      size: 24.r,
+                                    ),
+                            ),
+                          ),
+                          Positioned(
+                            right: -4.r,
+                            bottom: -4.r,
+                            child: Container(
+                              padding: EdgeInsets.all(3.r),
+                              decoration: BoxDecoration(
+                                color: AppColor.recruiterAccent,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColor.surface,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.camera_alt_rounded,
+                                size: 10.r,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    8.horizontalSpace,
+                    12.horizontalSpace,
                     Expanded(
-                      child: Text(
-                        'Company Profile',
-                        style: TextStyle(
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w800,
-                          color: AppColor.textPrimary,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Company Profile',
+                            style: TextStyle(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w800,
+                              color: AppColor.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'Tap logo to upload company image',
+                            style: TextStyle(
+                              fontSize: 10.5.sp,
+                              color: AppColor.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     TextButton(
@@ -652,8 +801,59 @@ class RecruiterPortalShellScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (job.bannerImagePath != null &&
+                  job.bannerImagePath!.isNotEmpty &&
+                  File(job.bannerImagePath!).existsSync()) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12.r),
+                  child: Image.file(
+                    File(job.bannerImagePath!),
+                    width: double.infinity,
+                    height: 125.h,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                10.verticalSpace,
+              ],
               Row(
                 children: [
+                  if (job.companyLogoUrl != null &&
+                      job.companyLogoUrl!.isNotEmpty) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10.r),
+                      child: SizedBox(
+                        width: 38.r,
+                        height: 38.r,
+                        child: job.companyLogoUrl!.startsWith('http')
+                            ? CachedNetworkImage(
+                                imageUrl: job.companyLogoUrl!,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => Container(
+                                  color: AppColor.recruiterSubtle,
+                                  child: Icon(
+                                    Icons.business_rounded,
+                                    size: 18.r,
+                                    color: AppColor.recruiterAccent,
+                                  ),
+                                ),
+                              )
+                            : File(job.companyLogoUrl!).existsSync()
+                                ? Image.file(
+                                    File(job.companyLogoUrl!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : Container(
+                                    color: AppColor.recruiterSubtle,
+                                    child: Icon(
+                                      Icons.business_rounded,
+                                      size: 18.r,
+                                      color: AppColor.recruiterAccent,
+                                    ),
+                                  ),
+                      ),
+                    ),
+                    10.horizontalSpace,
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

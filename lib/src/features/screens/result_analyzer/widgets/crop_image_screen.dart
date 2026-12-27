@@ -196,12 +196,14 @@ class CropImageScreen extends ConsumerWidget {
   final String imagePath;
   final String sourceName;
   final String? targetSemesterSlot;
+  final bool returnCroppedPathOnly;
 
   const CropImageScreen({
     super.key,
     required this.imagePath,
     required this.sourceName,
     this.targetSemesterSlot,
+    this.returnCroppedPathOnly = false,
   });
 
   Rect _calculateContainedRect(Size viewport, double aspectRatio) {
@@ -239,6 +241,14 @@ class CropImageScreen extends ConsumerWidget {
         quarterTurns: studioState.quarterTurns,
         cropBox: studioState.cropBox,
       );
+
+      if (returnCroppedPathOnly) {
+        notifier.setProcessing(false);
+        if (context.mounted) {
+          Navigator.of(context).pop<String>(croppedPath);
+        }
+        return;
+      }
 
       final fallbackSem =
           targetSemesterSlot ?? ref.read(marksheetProvider).selectedSemester;

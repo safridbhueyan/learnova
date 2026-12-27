@@ -114,6 +114,28 @@ const List<_TrackArchetype> _trackArchetypes = [
     tools: ['Git', 'Linux', 'Complexity Profiling'],
   ),
   _TrackArchetype(
+    title: 'Data Science & Analytics',
+    domains: ['statistics', 'mathematics', 'databases', 'ai_ml'],
+    primaryStack: [
+      'Python & Pandas',
+      'SQL & Data Modeling',
+      'Statistical Analytics',
+      'BI Dashboards & Visualization',
+    ],
+    tools: ['Jupyter', 'PostgreSQL', 'NumPy', 'Tableau / Power BI'],
+  ),
+  _TrackArchetype(
+    title: 'UI/UX Design',
+    domains: ['design', 'software_engineering', 'programming'],
+    primaryStack: [
+      'Figma & Auto Layout',
+      'Responsive Grid Systems',
+      'Color Theory & Typography',
+      'Prototyping & User Research',
+    ],
+    tools: ['Figma', 'Design Systems', 'Wireframing', 'Usability Testing'],
+  ),
+  _TrackArchetype(
     title: 'Cybersecurity Engineering',
     domains: ['security', 'computer_networks', 'cloud_devops'],
     primaryStack: [

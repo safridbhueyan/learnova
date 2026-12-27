@@ -12,7 +12,10 @@ import '../../../../features/academic_ocr/presentation/utils/academic_scan_actio
 import '../../../../features/assessments/presentation/screens/skill_quiz_studio_screen.dart';
 import '../../../../features/coding_lab/presentation/screens/mobile_code_lab_screen.dart';
 import '../../../../features/profile/presentation/screens/verified_resume_screen.dart';
+import '../../../../features/routine_manager/presentation/screens/class_routine_screen.dart';
 import '../../../../features/student_hub/presentation/screens/student_hub_screen.dart';
+import '../../../../features/study_help/application/pomodoro_focus_provider.dart';
+import '../../../../features/study_help/presentation/screens/pomodoro_focus_screen.dart';
 import '../../../../features/study_help/presentation/screens/snap_slide_tutor_screen.dart';
 import '../../../../features/study_help/presentation/screens/study_help_screen.dart';
 import '../../../../features/authentication/application/auth_controller.dart';
@@ -133,6 +136,13 @@ class DashboardScreen extends ConsumerWidget {
                 delay: const Duration(milliseconds: 120),
                 child: _buildInstantOcrStudioStrip(context, ref),
               ),
+              16.verticalSpace,
+
+              // 4b. Live 7-Day Study Analytics & Pomodoro Focus Card
+              ScaleFadeEntrance(
+                delay: const Duration(milliseconds: 150),
+                child: _buildWeeklyStudyAnalyticsCard(context, ref, palette),
+              ),
               20.verticalSpace,
 
               // 5. Workspace Bento Grid
@@ -206,6 +216,21 @@ class DashboardScreen extends ConsumerWidget {
                       onTap: () {
                         ref.read(learnHubTabProvider.notifier).setTab(0);
                         context.go(AppRoutes.learn);
+                      },
+                    ),
+                    _buildWorkspaceCard(
+                      id: 'ws_class_routine',
+                      icon: Icons.calendar_month_rounded,
+                      accentColor: AppColor.warning,
+                      accentBg: AppColor.warningLight,
+                      title: 'Class Routine',
+                      subtitle: 'OCR Timetable & Exams',
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ClassRoutineScreen(),
+                          ),
+                        );
                       },
                     ),
                     _buildWorkspaceCard(
@@ -460,6 +485,157 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildWeeklyStudyAnalyticsCard(
+    BuildContext context,
+    WidgetRef ref,
+    CareerTrackThemePalette palette,
+  ) {
+    final focus = ref.watch(pomodoroFocusProvider);
+    final maxMin = focus.weeklyMinutes
+        .fold<int>(60, (m, v) => v > m ? v : m)
+        .toDouble();
+    const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final todayIdx = (DateTime.now().weekday - 1).clamp(0, 6);
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const PomodoroFocusScreen(),
+          ),
+        );
+      },
+      child: Container(
+        padding: EdgeInsets.all(16.r),
+        decoration: BoxDecoration(
+          color: AppColor.surface,
+          borderRadius: BorderRadius.circular(20.r),
+          border: Border.all(color: AppColor.cardBorder),
+          boxShadow: [
+            BoxShadow(
+              color: AppColor.shadow,
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(8.r),
+                  decoration: BoxDecoration(
+                    color: palette.primarySubtle,
+                    borderRadius: BorderRadius.circular(11.r),
+                  ),
+                  child: Icon(
+                    Icons.timer_rounded,
+                    color: palette.primary,
+                    size: 18.r,
+                  ),
+                ),
+                10.horizontalSpace,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Weekly Study & Focus',
+                        style: TextStyle(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColor.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        '${focus.totalWeeklyHours.toStringAsFixed(1)} hrs this week • ${focus.dailyStreakDays}d streak',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          color: AppColor.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 6.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.primary,
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  child: Text(
+                    focus.isRunning ? focus.formattedClock : 'Focus 25m',
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            14.verticalSpace,
+            SizedBox(
+              height: 64.h,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: List.generate(7, (i) {
+                  final ratio = (focus.weeklyMinutes[i] / maxMin).clamp(
+                    0.12,
+                    1.0,
+                  );
+                  final isToday = i == todayIdx;
+                  return Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: FractionallySizedBox(
+                              heightFactor: ratio,
+                              child: Container(
+                                width: 16.w,
+                                decoration: BoxDecoration(
+                                  color: isToday
+                                      ? palette.accent
+                                      : palette.primary.withValues(alpha: 0.45),
+                                  borderRadius: BorderRadius.circular(6.r),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        5.verticalSpace,
+                        Text(
+                          days[i],
+                          style: TextStyle(
+                            fontSize: 10.sp,
+                            fontWeight: isToday
+                                ? FontWeight.w900
+                                : FontWeight.w600,
+                            color: isToday
+                                ? palette.primary
+                                : AppColor.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSchemaNoticeBanner() {
     return Container(
       padding: EdgeInsets.all(12.r),
@@ -503,7 +679,7 @@ class DashboardScreen extends ConsumerWidget {
       duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
       width: double.infinity,
-      padding: EdgeInsets.all(20.r),
+      padding: EdgeInsets.symmetric(vertical: 20.r),
       decoration: BoxDecoration(
         gradient: palette.heroGradient,
         borderRadius: BorderRadius.circular(24.r),
@@ -518,91 +694,107 @@ class DashboardScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: LearnovaBadgePill(
-                  label: '${palette.label.toUpperCase()} • $semesterLabel',
-                  foregroundColor: AppColor.textOnPrimary,
-                  backgroundColor: Colors.white.withValues(alpha: 0.14),
-                  icon: palette.icon,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20.r),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: LearnovaBadgePill(
+                        label: '${palette.label.toUpperCase()} • $semesterLabel',
+                        foregroundColor: AppColor.textOnPrimary,
+                        backgroundColor: Colors.white.withValues(alpha: 0.14),
+                        icon: palette.icon,
+                      ),
+                    ),
+                    8.horizontalSpace,
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10.w,
+                        vertical: 5.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.accent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$matchPct% Fit',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColor.textOnPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              8.horizontalSpace,
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
-                decoration: BoxDecoration(
-                  color: palette.accent,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '$matchPct% Fit',
+                16.verticalSpace,
+                Text(
+                  careerGoal,
                   style: TextStyle(
-                    fontSize: 11.sp,
+                    fontSize: 22.sp.clamp(19.0, 26.0),
                     fontWeight: FontWeight.w800,
                     color: AppColor.textOnPrimary,
+                    letterSpacing: -0.5,
+                    height: 1.2,
                   ),
                 ),
-              ),
-            ],
-          ),
-          16.verticalSpace,
-          Text(
-            careerGoal,
-            style: TextStyle(
-              fontSize: 22.sp.clamp(19.0, 26.0),
-              fontWeight: FontWeight.w800,
-              color: AppColor.textOnPrimary,
-              letterSpacing: -0.5,
-              height: 1.2,
-            ),
-          ),
-          14.verticalSpace,
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Verified Skill Mastery',
-                style: TextStyle(
-                  fontSize: 11.5.sp,
-                  color: AppColor.textOnPrimary.withValues(alpha: 0.78),
+                14.verticalSpace,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Verified Skill Mastery',
+                      style: TextStyle(
+                        fontSize: 11.5.sp,
+                        color: AppColor.textOnPrimary.withValues(alpha: 0.78),
+                      ),
+                    ),
+                    Text(
+                      '$masteryPct%',
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w800,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Text(
-                '$masteryPct%',
-                style: TextStyle(
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w800,
-                  color: palette.accent,
+                7.verticalSpace,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7.h,
+                    backgroundColor: Colors.white.withValues(alpha: 0.14),
+                    valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          7.verticalSpace,
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 7.h,
-              backgroundColor: Colors.white.withValues(alpha: 0.14),
-              valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
+              ],
             ),
           ),
           if (topThreeTitles.isNotEmpty) ...[
             14.verticalSpace,
-            Text(
-              'TOP 3 TRACK THEMES',
-              style: TextStyle(
-                fontSize: 9.5.sp,
-                fontWeight: FontWeight.w800,
-                color: Colors.white.withValues(alpha: 0.65),
-                letterSpacing: 0.6,
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.r),
+              child: Text(
+                'TOP 3 TRACK THEMES',
+                style: TextStyle(
+                  fontSize: 9.5.sp,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white.withValues(alpha: 0.65),
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
             8.verticalSpace,
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.symmetric(horizontal: 20.r),
               child: Row(
                 children: topThreeTitles.map((trackTitle) {
                   final chipPalette = CareerTrackThemePalette.forTrackTitle(
@@ -667,28 +859,31 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ],
           16.verticalSpace,
-          Row(
-            children: [
-              Expanded(
-                child: _buildHeroActionButton(
-                  icon: Icons.document_scanner_rounded,
-                  label: 'OCR Studio',
-                  isPrimary: true,
-                  primaryColor: palette.primaryLight,
-                  onTap: () => context.push(AppRoutes.ocrScanner),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20.r),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildHeroActionButton(
+                    icon: Icons.document_scanner_rounded,
+                    label: 'OCR Studio',
+                    isPrimary: true,
+                    primaryColor: palette.primaryLight,
+                    onTap: () => context.push(AppRoutes.ocrScanner),
+                  ),
                 ),
-              ),
-              10.horizontalSpace,
-              Expanded(
-                child: _buildHeroActionButton(
-                  icon: Icons.swap_horiz_rounded,
-                  label: 'All 3 Tracks',
-                  isPrimary: false,
-                  primaryColor: palette.primaryLight,
-                  onTap: () => context.go(AppRoutes.career),
+                10.horizontalSpace,
+                Expanded(
+                  child: _buildHeroActionButton(
+                    icon: Icons.swap_horiz_rounded,
+                    label: 'All 3 Tracks',
+                    isPrimary: false,
+                    primaryColor: palette.primaryLight,
+                    onTap: () => context.go(AppRoutes.career),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

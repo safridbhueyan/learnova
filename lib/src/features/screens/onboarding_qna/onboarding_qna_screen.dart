@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../app/theme/theme_mode_provider.dart';
 import '../../../../features/authentication/application/auth_controller.dart';
 import '../../../core/animations/app_animations.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
@@ -17,6 +18,8 @@ class OnboardingQnaScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onboarding = ref.watch(onboardingProvider);
+    ref.watch(themeModeProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final steps = [
       const StepAcademicWidget(),
@@ -36,6 +39,17 @@ class OnboardingQnaScreen extends ConsumerWidget {
           style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
         ),
         actions: [
+          IconButton(
+            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+            icon: Icon(
+              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              color: isDark ? AppColor.accent : AppColor.textSecondary,
+              size: 20.r,
+            ),
+            onPressed: () => ref
+                .read(themeModeProvider.notifier)
+                .toggleLightDark(Theme.of(context).brightness),
+          ),
           IconButton(
             tooltip: 'Sign Out',
             icon: Icon(Icons.logout_rounded, color: AppColor.textSecondary, size: 20.r),

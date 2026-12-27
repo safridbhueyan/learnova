@@ -4,11 +4,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/career_track_theme.dart';
+import '../../../../features/career_xai/presentation/widgets/career_xai_simulator_view.dart';
 import '../../../core/animations/app_animations.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
 import '../result_analyzer/provider/result_analyzer_provider.dart';
-import '../skill_gap/provider/skill_gap_provider.dart';
-import '../skill_gap/widgets/skill_progress_bar_widget.dart';
 import '../student_profile/provider/student_profile_provider.dart';
 import 'career_track_detail_screen.dart';
 
@@ -30,7 +29,6 @@ class CareerRecommendationsScreen extends ConsumerWidget {
     final activeTab = ref.watch(careerTabProvider);
     final analyzerState = ref.watch(resultAnalyzerProvider);
     final topThree = analyzerState.realRecommendations.take(3).toList();
-    final gapItems = ref.watch(skillGapProvider);
     final student = ref.watch(studentProfileProvider);
     final activePalette = ref.watch(activeCareerThemeProvider);
 
@@ -149,7 +147,7 @@ class CareerRecommendationsScreen extends ConsumerWidget {
                     ),
                     Expanded(
                       child: _buildSegmentPill(
-                        label: 'Skill Gap Matrix',
+                        label: 'Readiness Plan',
                         isSelected: activeTab == 1,
                         activeColor: activePalette.primary,
                         onTap: () =>
@@ -178,7 +176,8 @@ class CareerRecommendationsScreen extends ConsumerWidget {
                 key: ValueKey('career_tab_$activeTab'),
                 child: activeTab == 0
                     ? Column(
-                        children: List.generate(topThree.length, (index) {
+                        children: [
+                          ...List.generate(topThree.length, (index) {
                           final rec = topThree[index];
                           final trackPalette =
                               CareerTrackThemePalette.forTrackTitle(
@@ -218,16 +217,122 @@ class CareerRecommendationsScreen extends ConsumerWidget {
                             ),
                           );
                         }),
-                      )
-                    : Column(
-                        children: List.generate(gapItems.length, (index) {
-                          final item = gapItems[index];
-                          return ScaleFadeEntrance(
-                            delay: Duration(milliseconds: index * 70),
-                            child: SkillProgressBarWidget(gapItem: item),
-                          );
-                        }),
-                      ),
+                        if (analyzerState.realRecommendations.length > 3) ...[
+                          8.verticalSpace,
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Explore Other Career Stacks',
+                              style: TextStyle(
+                                fontSize: 13.5.sp,
+                                fontWeight: FontWeight.w800,
+                                color: AppColor.textPrimary,
+                              ),
+                            ),
+                          ),
+                          4.verticalSpace,
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Switch freely to explore roadmaps, videos & code labs in any field:',
+                              style: TextStyle(
+                                fontSize: 11.5.sp,
+                                color: AppColor.textSecondary,
+                              ),
+                            ),
+                          ),
+                          10.verticalSpace,
+                          Wrap(
+                            spacing: 8.w,
+                            runSpacing: 8.h,
+                            children: analyzerState.realRecommendations
+                                .skip(3)
+                                .map((rec) {
+                                  final tp =
+                                      CareerTrackThemePalette.forTrackTitle(
+                                        rec.careerPathTitle,
+                                      );
+                                  final isSelected =
+                                      activePalette.slug == tp.slug ||
+                                      student.targetCareer.toLowerCase() ==
+                                          rec.careerPathTitle.toLowerCase();
+                                  return GestureDetector(
+                                    onTap: () {
+                                      Navigator.of(
+                                        context,
+                                        rootNavigator: true,
+                                      ).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              CareerTrackDetailScreen(
+                                                rank:
+                                                    analyzerState
+                                                        .realRecommendations
+                                                        .indexOf(rec) +
+                                                    1,
+                                                title: rec.careerPathTitle,
+                                                suitabilityScore:
+                                                    rec.suitabilityScore,
+                                                reasoning: rec.aiReasoningText,
+                                                primaryStack:
+                                                    rec.primaryTechStack,
+                                                strongestSubjects:
+                                                    rec.strongestSubjects,
+                                                trackPalette: tp,
+                                              ),
+                                        ),
+                                      );
+                                    },
+                                    child: Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 12.w,
+                                        vertical: 8.h,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? tp.primary
+                                            : AppColor.surface,
+                                        borderRadius: BorderRadius.circular(
+                                          12.r,
+                                        ),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? tp.primary
+                                              : AppColor.cardBorder,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            tp.icon,
+                                            size: 14.r,
+                                            color: isSelected
+                                                ? Colors.white
+                                                : tp.primary,
+                                          ),
+                                          6.horizontalSpace,
+                                          Text(
+                                            '${rec.careerPathTitle} (${rec.suitabilityScore}%)',
+                                            style: TextStyle(
+                                              fontSize: 11.sp,
+                                              fontWeight: FontWeight.w700,
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : AppColor.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                })
+                                .toList(),
+                          ),
+                        ],
+                      ],
+                    )
+                    : const CareerXaiSimulatorView(),
               ),
             ],
           ),

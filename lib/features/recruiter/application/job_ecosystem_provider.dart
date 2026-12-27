@@ -95,6 +95,7 @@ class RecruiterCompanyProfile {
   final String headquarters;
   final String website;
   final String bio;
+  final String? logoPath;
   final bool verifiedOverride;
 
   const RecruiterCompanyProfile({
@@ -104,6 +105,7 @@ class RecruiterCompanyProfile {
     this.website = 'https://technova.dev',
     this.bio =
         'High-growth product engineering studio hiring top university CSE talent across Mobile, Backend, AI/ML, and UI/UX.',
+    this.logoPath,
     this.verifiedOverride = false,
   });
 
@@ -113,6 +115,8 @@ class RecruiterCompanyProfile {
     String? headquarters,
     String? website,
     String? bio,
+    String? logoPath,
+    bool clearLogo = false,
     bool? verifiedOverride,
   }) {
     return RecruiterCompanyProfile(
@@ -121,6 +125,7 @@ class RecruiterCompanyProfile {
       headquarters: headquarters ?? this.headquarters,
       website: website ?? this.website,
       bio: bio ?? this.bio,
+      logoPath: clearLogo ? null : (logoPath ?? this.logoPath),
       verifiedOverride: verifiedOverride ?? this.verifiedOverride,
     );
   }
@@ -371,11 +376,18 @@ class JobEcosystemNotifier extends Notifier<JobEcosystemState> {
     required String deadline,
     required String description,
     required List<String> requiredSkills,
+    String? companyLogoUrl,
+    String? bannerImagePath,
   }) {
+    final resolvedLogo = (companyLogoUrl != null && companyLogoUrl.isNotEmpty)
+        ? companyLogoUrl
+        : state.companyProfile.logoPath;
     final newJob = JobMatchModel(
       id: 'job_${DateTime.now().millisecondsSinceEpoch}',
       title: title.trim(),
       company: state.companyProfile.companyName,
+      companyLogoUrl: resolvedLogo,
+      bannerImagePath: bannerImagePath,
       location: location.trim(),
       type: type,
       workMode: workMode,
@@ -433,7 +445,20 @@ class JobEcosystemNotifier extends Notifier<JobEcosystemState> {
   }
 
   void updateCompanyProfile(RecruiterCompanyProfile profile) {
-    state = state.copyWith(companyProfile: profile);
+    final updatedJobs = profile.logoPath != null
+        ? state.jobs
+              .map(
+                (j) => j.isPostedByRecruiter &&
+                        j.company == state.companyProfile.companyName
+                    ? j.copyWith(
+                        company: profile.companyName,
+                        companyLogoUrl: profile.logoPath,
+                      )
+                    : j,
+              )
+              .toList()
+        : state.jobs;
+    state = state.copyWith(companyProfile: profile, jobs: updatedJobs);
   }
 
   void inviteTalentCandidate(String candidateId) {

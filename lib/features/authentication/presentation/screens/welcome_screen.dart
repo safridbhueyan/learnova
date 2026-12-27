@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/theme_mode_provider.dart';
 import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../src/core/animations/app_animations.dart';
@@ -83,6 +84,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final activeIndex = ref.watch(_welcomeSlideIndexProvider);
+    ref.watch(themeModeProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: AppColor.background,
@@ -160,16 +163,37 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                           ],
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => context.go('${AppRoutes.auth}?mode=login'),
-                        child: Text(
-                          'Sign In',
-                          style: TextStyle(
-                            fontSize: 13.5.sp.clamp(13.0, 16.0),
-                            fontWeight: FontWeight.w700,
-                            color: AppColor.primary,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: isDark
+                                ? 'Switch to Light Mode'
+                                : 'Switch to Dark Mode',
+                            onPressed: () => ref
+                                .read(themeModeProvider.notifier)
+                                .toggleLightDark(Theme.of(context).brightness),
+                            icon: Icon(
+                              isDark
+                                  ? Icons.light_mode_rounded
+                                  : Icons.dark_mode_rounded,
+                              color: isDark ? AppColor.accent : AppColor.primary,
+                              size: 21.sp.clamp(19.0, 24.0),
+                            ),
                           ),
-                        ),
+                          TextButton(
+                            onPressed: () =>
+                                context.go('${AppRoutes.auth}?mode=login'),
+                            child: Text(
+                              'Sign In',
+                              style: TextStyle(
+                                fontSize: 13.5.sp.clamp(13.0, 16.0),
+                                fontWeight: FontWeight.w700,
+                                color: AppColor.primary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

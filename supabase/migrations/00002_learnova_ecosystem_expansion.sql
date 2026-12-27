@@ -8,6 +8,8 @@
 --   5. Student Hub Peer Micro-Gigs & Bidding Marketplace
 --   6. Learnova Student Wallet, Escrow Holds & Transaction Ledger
 --   7. Study Help: OCR Retake Advisor, Course Outlines, Daily Notes & Peer Q&A
+--   8. Recruiter Media Uploads (Company Logos & Job Banner Images)
+--   9. Snap-a-Slide AI Vision Flashcards, Pomodoro Analytics, Class Routine & CV Studio
 --
 -- Safe to run repeatedly (idempotent DDL + DROP POLICY IF EXISTS).
 -- Prerequisite: 00001_initial_learnova_schema.sql
@@ -18,10 +20,23 @@ begin;
 -- ----------------------------------------------------------------------------
 -- 1. ENHANCED JOB MARKETPLACE & RECRUITER ATS EXTENSIONS
 -- ----------------------------------------------------------------------------
+-- Auto-verify all recruiters immediately without admin gate
+alter table if exists public.recruiter_profiles
+  alter column verification_status set default 'verified';
+
+update public.recruiter_profiles
+  set verification_status = 'verified'
+  where verification_status is distinct from 'verified';
+
+alter table if exists public.companies
+  add column if not exists logo_url text;
+
 alter table if exists public.job_posts
   add column if not exists career_stack text not null default 'Flutter',
   add column if not exists work_mode text not null default 'Hybrid',
   add column if not exists experience_level text not null default 'Entry / Junior',
+  add column if not exists company_logo_url text,
+  add column if not exists banner_image_url text,
   add column if not exists is_active boolean not null default true;
 
 alter table if exists public.job_applications
@@ -288,7 +303,77 @@ create table if not exists public.course_help_answers (
 create index if not exists idx_course_answers_question on public.course_help_answers(question_id, created_at asc);
 
 -- ----------------------------------------------------------------------------
--- 8. ROW LEVEL SECURITY (RLS) POLICIES
+-- 8. SNAP-A-SLIDE FLASHCARDS, POMODORO ANALYTICS, CLASS ROUTINE & CV STUDIO
+-- ----------------------------------------------------------------------------
+create table if not exists public.study_flashcards (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  topic text not null,
+  question text not null,
+  answer text not null,
+  source_image_url text,
+  is_mastered boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_study_flashcards_student on public.study_flashcards(student_id, created_at desc);
+
+create table if not exists public.pomodoro_focus_sessions (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  focus_label text not null default 'Focused Study',
+  duration_minutes integer not null check (duration_minutes > 0),
+  session_date date not null default current_date,
+  completed_at timestamptz not null default now()
+);
+
+create index if not exists idx_pomodoro_student_date on public.pomodoro_focus_sessions(student_id, session_date desc);
+
+create table if not exists public.class_routine_entries (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  day_of_week text not null check (day_of_week in ('Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday')),
+  course_code text not null,
+  course_title text not null,
+  instructor text not null default 'Faculty',
+  room_number text not null default 'TBA',
+  time_slot text not null,
+  section text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_class_routine_student_day on public.class_routine_entries(student_id, day_of_week);
+
+create table if not exists public.exam_countdowns (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  course_code text not null,
+  kind text not null check (kind in ('Midterm', 'Final', 'Assignment', 'Quiz', 'Defense')),
+  due_date timestamptz not null,
+  notes text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_exam_countdowns_student_due on public.exam_countdowns(student_id, due_date asc);
+
+create table if not exists public.student_resumes (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  mode text not null default 'auto_verified' check (mode in ('auto_verified', 'manual')),
+  full_name text not null,
+  headline text not null default '',
+  summary text not null default '',
+  skills text[] not null default '{}',
+  experience_json jsonb not null default '[]'::jsonb,
+  projects_json jsonb not null default '[]'::jsonb,
+  portfolio_qr_url text,
+  updated_at timestamptz not null default now(),
+  unique (student_id, mode)
+);
+
+-- ----------------------------------------------------------------------------
+-- 9. ROW LEVEL SECURITY (RLS) POLICIES
 -- ----------------------------------------------------------------------------
 alter table public.recruiter_talent_invitations enable row level security;
 alter table public.stack_playlist_videos enable row level security;
@@ -306,6 +391,11 @@ alter table public.course_study_guides enable row level security;
 alter table public.student_daily_notes enable row level security;
 alter table public.course_help_questions enable row level security;
 alter table public.course_help_answers enable row level security;
+alter table public.study_flashcards enable row level security;
+alter table public.pomodoro_focus_sessions enable row level security;
+alter table public.class_routine_entries enable row level security;
+alter table public.exam_countdowns enable row level security;
+alter table public.student_resumes enable row level security;
 
 -- Recruiter Talent Invitations
 drop policy if exists "Talent invites: participants read" on public.recruiter_talent_invitations;
@@ -435,6 +525,37 @@ drop policy if exists "Course Q&A answers: author insert" on public.course_help_
 create policy "Course Q&A answers: author insert" on public.course_help_answers
   for insert to authenticated with check (author_id = auth.uid());
 
+-- Snap-a-Slide Flashcards, Pomodoro, Class Routine, Exams & Resumes (owner only)
+drop policy if exists "Flashcards: owner all" on public.study_flashcards;
+create policy "Flashcards: owner all" on public.study_flashcards
+  for all to authenticated
+  using (student_id = auth.uid() or public.is_admin())
+  with check (student_id = auth.uid() or public.is_admin());
+
+drop policy if exists "Pomodoro: owner all" on public.pomodoro_focus_sessions;
+create policy "Pomodoro: owner all" on public.pomodoro_focus_sessions
+  for all to authenticated
+  using (student_id = auth.uid() or public.is_admin())
+  with check (student_id = auth.uid() or public.is_admin());
+
+drop policy if exists "Class routine: owner all" on public.class_routine_entries;
+create policy "Class routine: owner all" on public.class_routine_entries
+  for all to authenticated
+  using (student_id = auth.uid() or public.is_admin())
+  with check (student_id = auth.uid() or public.is_admin());
+
+drop policy if exists "Exam countdowns: owner all" on public.exam_countdowns;
+create policy "Exam countdowns: owner all" on public.exam_countdowns
+  for all to authenticated
+  using (student_id = auth.uid() or public.is_admin())
+  with check (student_id = auth.uid() or public.is_admin());
+
+drop policy if exists "Student resumes: owner all" on public.student_resumes;
+create policy "Student resumes: owner all" on public.student_resumes
+  for all to authenticated
+  using (student_id = auth.uid() or public.is_admin())
+  with check (student_id = auth.uid() or public.is_admin());
+
 -- Storage bucket for Student Hub gig post photos
 insert into storage.buckets (id, name, public)
 values ('student-gig-images', 'student-gig-images', true)
@@ -448,5 +569,24 @@ drop policy if exists "Gig images: authenticated upload" on storage.objects;
 create policy "Gig images: authenticated upload" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'student-gig-images');
+
+-- Storage bucket for Recruiter Company Logos & Job Post Banner Images
+insert into storage.buckets (id, name, public)
+values ('recruiter-media', 'recruiter-media', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Recruiter media: public read" on storage.objects;
+create policy "Recruiter media: public read" on storage.objects
+  for select to public using (bucket_id = 'recruiter-media');
+
+drop policy if exists "Recruiter media: authenticated upload" on storage.objects;
+create policy "Recruiter media: authenticated upload" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'recruiter-media');
+
+drop policy if exists "Recruiter media: authenticated update" on storage.objects;
+create policy "Recruiter media: authenticated update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'recruiter-media');
 
 commit;

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -788,17 +789,25 @@ class _CompanyLogoBox extends StatelessWidget {
 
     if (logoUrl == null || logoUrl!.trim().isEmpty) return fallback();
 
+    final isNetwork = logoUrl!.startsWith('http');
+    if (!isNetwork && !File(logoUrl!).existsSync()) return fallback();
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(13.r),
       child: SizedBox(
         width: size,
         height: size,
-        child: CachedNetworkImage(
-          imageUrl: logoUrl!,
-          fit: BoxFit.cover,
-          placeholder: (_, _) => fallback(),
-          errorWidget: (_, _, _) => fallback(),
-        ),
+        child: isNetwork
+            ? CachedNetworkImage(
+                imageUrl: logoUrl!,
+                fit: BoxFit.cover,
+                placeholder: (_, _) => fallback(),
+                errorWidget: (_, _, _) => fallback(),
+              )
+            : Image.file(
+                File(logoUrl!),
+                fit: BoxFit.cover,
+              ),
       ),
     );
   }
@@ -857,6 +866,20 @@ class _EnhancedJobCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (job.bannerImagePath != null &&
+                job.bannerImagePath!.isNotEmpty &&
+                File(job.bannerImagePath!).existsSync()) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14.r),
+                child: Image.file(
+                  File(job.bannerImagePath!),
+                  width: double.infinity,
+                  height: 132.h,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              11.verticalSpace,
+            ],
             Row(
               children: [
                 // Company Logo

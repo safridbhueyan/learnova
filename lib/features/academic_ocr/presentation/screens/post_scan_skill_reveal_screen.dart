@@ -302,6 +302,8 @@ class PostScanSkillRevealScreen extends ConsumerWidget {
                         10.verticalSpace,
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          clipBehavior: Clip.none,
                           child: Row(
                             children: topThreeTracks.map((track) {
                               final tp = CareerTrackThemePalette.forTrackTitle(

@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/learnova_buttons.dart';
 import '../../application/job_ecosystem_provider.dart';
@@ -39,6 +41,8 @@ class _PostJobSheetState extends ConsumerState<PostJobSheet> {
   final _trackNotifier = ValueNotifier<String>('Flutter');
   final _typeNotifier = ValueNotifier<String>('Full-Time');
   final _modeNotifier = ValueNotifier<String>('Hybrid');
+  final _logoPathNotifier = ValueNotifier<String?>(null);
+  final _bannerPathNotifier = ValueNotifier<String?>(null);
 
   static const _tracks = [
     'Flutter',
@@ -53,6 +57,28 @@ class _PostJobSheetState extends ConsumerState<PostJobSheet> {
   static const _modes = ['Remote', 'Hybrid', 'On-site'];
 
   @override
+  void initState() {
+    super.initState();
+    _logoPathNotifier.value =
+        ref.read(jobEcosystemProvider).companyProfile.logoPath;
+  }
+
+  Future<void> _pickImage(
+    ValueNotifier<String?> target,
+    ImageSource source,
+  ) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        target.value = picked.path;
+      }
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
     _titleCtrl.dispose();
     _locationCtrl.dispose();
@@ -63,6 +89,8 @@ class _PostJobSheetState extends ConsumerState<PostJobSheet> {
     _trackNotifier.dispose();
     _typeNotifier.dispose();
     _modeNotifier.dispose();
+    _logoPathNotifier.dispose();
+    _bannerPathNotifier.dispose();
     super.dispose();
   }
 
@@ -89,6 +117,8 @@ class _PostJobSheetState extends ConsumerState<PostJobSheet> {
               ? 'Join our engineering team to ship high-impact features using modern architecture.'
               : _descCtrl.text,
           requiredSkills: skills,
+          companyLogoUrl: _logoPathNotifier.value,
+          bannerImagePath: _bannerPathNotifier.value,
         );
 
     Navigator.of(context).pop(true);
@@ -294,6 +324,175 @@ class _PostJobSheetState extends ConsumerState<PostJobSheet> {
                   hintText:
                       'Describe responsibilities, tech stack, and growth opportunities...',
                 ),
+              ),
+              12.verticalSpace,
+              _label('Company Logo & Job Banner Image (Optional)'),
+              // Company Logo picker row
+              ValueListenableBuilder<String?>(
+                valueListenable: _logoPathNotifier,
+                builder: (_, logoPath, _) {
+                  final hasLogo =
+                      logoPath != null &&
+                      logoPath.isNotEmpty &&
+                      File(logoPath).existsSync();
+                  return Container(
+                    padding: EdgeInsets.all(10.r),
+                    decoration: BoxDecoration(
+                      color: AppColor.background,
+                      borderRadius: BorderRadius.circular(14.r),
+                      border: Border.all(color: AppColor.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10.r),
+                          child: Container(
+                            width: 44.r,
+                            height: 44.r,
+                            color: AppColor.recruiterSubtle,
+                            child: hasLogo
+                                ? Image.file(
+                                    File(logoPath),
+                                    fit: BoxFit.cover,
+                                  )
+                                : Icon(
+                                    Icons.business_rounded,
+                                    color: AppColor.recruiterAccent,
+                                    size: 22.r,
+                                  ),
+                          ),
+                        ),
+                        10.horizontalSpace,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                hasLogo ? 'Company Logo Ready' : 'Company Logo',
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColor.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                'Shown on job cards & details',
+                                style: TextStyle(
+                                  fontSize: 10.5.sp,
+                                  color: AppColor.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => _pickImage(
+                            _logoPathNotifier,
+                            ImageSource.gallery,
+                          ),
+                          icon: Icon(Icons.photo_library_rounded, size: 16.r),
+                          label: const Text('Logo'),
+                        ),
+                        if (hasLogo)
+                          IconButton(
+                            tooltip: 'Remove Logo',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _logoPathNotifier.value = null,
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 18.r,
+                              color: AppColor.missing,
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              10.verticalSpace,
+              // Job Poster / Banner Image uploader
+              ValueListenableBuilder<String?>(
+                valueListenable: _bannerPathNotifier,
+                builder: (_, bannerPath, _) {
+                  final hasBanner =
+                      bannerPath != null &&
+                      bannerPath.isNotEmpty &&
+                      File(bannerPath).existsSync();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (hasBanner) ...[
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14.r),
+                              child: Image.file(
+                                File(bannerPath),
+                                width: double.infinity,
+                                height: 150.h,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Positioned(
+                              top: 8.r,
+                              right: 8.r,
+                              child: GestureDetector(
+                                onTap: () => _bannerPathNotifier.value = null,
+                                child: Container(
+                                  padding: EdgeInsets.all(6.r),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black54,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    color: Colors.white,
+                                    size: 16.r,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        8.verticalSpace,
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _pickImage(
+                                _bannerPathNotifier,
+                                ImageSource.gallery,
+                              ),
+                              icon: Icon(
+                                Icons.add_photo_alternate_rounded,
+                                size: 17.r,
+                              ),
+                              label: Text(
+                                hasBanner ? 'Change Banner' : 'Upload Job Image',
+                                style: TextStyle(fontSize: 11.5.sp),
+                              ),
+                            ),
+                          ),
+                          8.horizontalSpace,
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _pickImage(
+                                _bannerPathNotifier,
+                                ImageSource.camera,
+                              ),
+                              icon: Icon(Icons.camera_alt_rounded, size: 17.r),
+                              label: Text(
+                                'Take Photo',
+                                style: TextStyle(fontSize: 11.5.sp),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
               18.verticalSpace,
               LearnovaPrimaryButton(

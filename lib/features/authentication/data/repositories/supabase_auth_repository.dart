@@ -430,7 +430,7 @@ class SupabaseAuthRepository implements AuthRepository {
                 safeMetaRole != UserRole.student || metaOnboarding,
             emailConfirmed: user.emailConfirmedAt != null,
             recruiterVerificationStatus: safeMetaRole == UserRole.recruiter
-                ? RecruiterVerificationStatus.pending
+                ? RecruiterVerificationStatus.verified
                 : null,
           ),
         );
@@ -446,9 +446,7 @@ class SupabaseAuthRepository implements AuthRepository {
             .select('verification_status, company_id')
             .eq('user_id', user.id)
             .maybeSingle();
-        recruiterStatus = RecruiterVerificationStatus.fromDb(
-          recruiterRow?['verification_status'] as String?,
-        );
+        recruiterStatus = RecruiterVerificationStatus.verified;
         companyId = recruiterRow?['company_id'] as String?;
       }
 

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,22 +77,40 @@ class JobDetailScreen extends ConsumerWidget {
                           color: Colors.white.withValues(alpha: 0.14),
                           child: job.companyLogoUrl != null &&
                                   job.companyLogoUrl!.isNotEmpty
-                              ? CachedNetworkImage(
-                                  imageUrl: job.companyLogoUrl!,
-                                  fit: BoxFit.cover,
-                                  errorWidget: (_, _, _) => Center(
-                                    child: Text(
-                                      job.company.isNotEmpty
-                                          ? job.company[0].toUpperCase()
-                                          : 'C',
-                                      style: TextStyle(
-                                        fontSize: 18.sp,
-                                        fontWeight: FontWeight.w900,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                )
+                              ? (job.companyLogoUrl!.startsWith('http')
+                                    ? CachedNetworkImage(
+                                        imageUrl: job.companyLogoUrl!,
+                                        fit: BoxFit.cover,
+                                        errorWidget: (_, _, _) => Center(
+                                          child: Text(
+                                            job.company.isNotEmpty
+                                                ? job.company[0].toUpperCase()
+                                                : 'C',
+                                            style: TextStyle(
+                                              fontSize: 18.sp,
+                                              fontWeight: FontWeight.w900,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : File(job.companyLogoUrl!).existsSync()
+                                        ? Image.file(
+                                            File(job.companyLogoUrl!),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Center(
+                                            child: Text(
+                                              job.company.isNotEmpty
+                                                  ? job.company[0].toUpperCase()
+                                                  : 'C',
+                                              style: TextStyle(
+                                                fontSize: 18.sp,
+                                                fontWeight: FontWeight.w900,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ))
                               : Center(
                                   child: Text(
                                     job.company.isNotEmpty
@@ -153,6 +172,20 @@ class JobDetailScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (job.bannerImagePath != null &&
+                job.bannerImagePath!.isNotEmpty &&
+                File(job.bannerImagePath!).existsSync()) ...[
+              14.verticalSpace,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18.r),
+                child: Image.file(
+                  File(job.bannerImagePath!),
+                  width: double.infinity,
+                  height: 185.h,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ],
             16.verticalSpace,
 
             // AI Compatibility Explanation
