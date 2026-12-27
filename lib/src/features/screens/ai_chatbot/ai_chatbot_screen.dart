@@ -18,29 +18,56 @@ class AIChatbotScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColor.background,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Clear Chat',
+            icon: const Icon(Icons.delete_sweep_outlined),
+            onPressed: () => ref.read(aiChatbotProvider.notifier).clearHistory(),
+          ),
+        ],
         title: Row(
           children: [
             Container(
               padding: EdgeInsets.all(6.r),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColor.primarySubtle,
                 shape: BoxShape.circle,
               ),
               child: Icon(Icons.psychology, color: AppColor.primary, size: 20.r),
             ),
             10.horizontalSpace,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Learnova AI Advisor",
-                  style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold, color: AppColor.textPrimary),
-                ),
-                Text(
-                  chatState.isTyping ? "AI is typing..." : "Online • Real-Time Career Grooming",
-                  style: TextStyle(fontSize: 10.sp, color: chatState.isTyping ? AppColor.accent : AppColor.mastered),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Learnova AI Advisor',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15.5.sp,
+                      fontWeight: FontWeight.bold,
+                      color: AppColor.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    chatState.isTyping
+                        ? 'Learnova AI is thinking...'
+                        : 'Learnova AI • Online',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.sp,
+                      color: chatState.isTyping
+                          ? AppColor.accent
+                          : AppColor.mastered,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

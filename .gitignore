@@ -48,6 +48,7 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+lib/core/config/local_secrets.dart
 
 # Python ML Service environments & model artifacts
 ml_service/.venv/

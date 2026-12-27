@@ -1,0 +1,208 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import '../config/local_secrets.dart';
+
+class GeminiTurn {
+  final String role; // 'user' or 'model'
+  final String text;
+
+  const GeminiTurn({required this.role, required this.text});
+}
+
+/// Real Google Gemini REST client powering Learnova's AI Career Advisor & Tutor
+/// with live SSE token streaming and automatic model fallback.
+class GeminiAiService {
+  final Dio _dio;
+  final String _apiKey;
+
+  static const List<String> _fallbackModels = [
+    'gemini-helium',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-1.5-flash',
+  ];
+
+  GeminiAiService({Dio? dio, String? apiKey})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 45),
+              headers: const {'Content-Type': 'application/json'},
+            ),
+          ),
+      _apiKey = (apiKey ?? LocalSecrets.geminiApiKey).trim();
+
+  bool get isConfigured => _apiKey.isNotEmpty;
+
+  /// Streams incremental response text chunks from Gemini SSE, falling back to
+  /// standard `generateContent` if streaming is unavailable.
+  Stream<String> streamReply({
+    required String systemInstruction,
+    required List<GeminiTurn> history,
+  }) async* {
+    if (!isConfigured) {
+      throw StateError('Gemini API key is not configured.');
+    }
+
+    final contents = history
+        .map(
+          (t) => {
+            'role': t.role,
+            'parts': [
+              {'text': t.text},
+            ],
+          },
+        )
+        .toList();
+
+    final payload = {
+      'system_instruction': {
+        'parts': [
+          {'text': systemInstruction},
+        ],
+      },
+      'contents': contents,
+      'generationConfig': {
+        'temperature': 0.7,
+        'maxOutputTokens': 800,
+      },
+    };
+
+    Object? lastError;
+
+    for (final model in _fallbackModels) {
+      try {
+        final streamUrl =
+            'https://generativelanguage.googleapis.com/v1beta/models/$model:streamGenerateContent?alt=sse&key=$_apiKey';
+        final response = await _dio.post<ResponseBody>(
+          streamUrl,
+          data: payload,
+          options: Options(responseType: ResponseType.stream),
+        );
+
+        var yieldedAny = false;
+        final stream = response.data?.stream;
+        if (stream != null) {
+          final lineBuffer = StringBuffer();
+          await for (final chunk in stream) {
+            lineBuffer.write(utf8.decode(chunk, allowMalformed: true));
+            final text = lineBuffer.toString();
+            final lines = text.split('\n');
+            lineBuffer.clear();
+            lineBuffer.write(lines.removeLast());
+
+            for (final rawLine in lines) {
+              final line = rawLine.trim();
+              if (!line.startsWith('data:')) continue;
+              final jsonStr = line.substring(5).trim();
+              if (jsonStr.isEmpty || jsonStr == '[DONE]') continue;
+              try {
+                final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+                final delta = _extractText(decoded);
+                if (delta != null && delta.isNotEmpty) {
+                  yieldedAny = true;
+                  yield delta;
+                }
+              } catch (_) {}
+            }
+          }
+        }
+
+        if (yieldedAny) return;
+      } on DioException catch (e) {
+        lastError = e;
+        final status = e.response?.statusCode ?? 0;
+        if (status == 401 || status == 403) {
+          throw Exception('Learnova AI authentication error ($status).');
+        }
+        // Try next model on 404/400/429.
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    // Final non-streaming fallback
+    final full = await generateReply(
+      systemInstruction: systemInstruction,
+      history: history,
+    );
+    if (full.isNotEmpty) {
+      yield full;
+      return;
+    }
+
+    throw Exception('Unable to reach Learnova AI: $lastError');
+  }
+
+  Future<String> generateReply({
+    required String systemInstruction,
+    required List<GeminiTurn> history,
+  }) async {
+    if (!isConfigured) {
+      throw StateError('Gemini API key is not configured.');
+    }
+
+    final contents = history
+        .map(
+          (t) => {
+            'role': t.role,
+            'parts': [
+              {'text': t.text},
+            ],
+          },
+        )
+        .toList();
+
+    Object? lastError;
+
+    for (final model in _fallbackModels) {
+      try {
+        final url =
+            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$_apiKey';
+        final response = await _dio.post<Map<String, dynamic>>(
+          url,
+          data: {
+            'system_instruction': {
+              'parts': [
+                {'text': systemInstruction},
+              ],
+            },
+            'contents': contents,
+            'generationConfig': {
+              'temperature': 0.7,
+              'maxOutputTokens': 800,
+            },
+          },
+        );
+
+        final text = _extractText(response.data);
+        if (text != null && text.isNotEmpty) {
+          return text;
+        }
+      } on DioException catch (e) {
+        lastError = e;
+        final status = e.response?.statusCode ?? 0;
+        if (status == 401 || status == 403) {
+          throw Exception('Learnova AI authentication error ($status).');
+        }
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    throw Exception('Unable to reach Learnova AI: $lastError');
+  }
+
+  String? _extractText(Map<String, dynamic>? data) {
+    final candidates = data?['candidates'] as List<dynamic>?;
+    if (candidates == null || candidates.isEmpty) return null;
+    final content =
+        (candidates.first as Map<String, dynamic>)['content']
+            as Map<String, dynamic>?;
+    final parts = content?['parts'] as List<dynamic>?;
+    if (parts == null || parts.isEmpty) return null;
+    return (parts.first as Map<String, dynamic>)['text']?.toString();
+  }
+}
