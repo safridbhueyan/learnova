@@ -12,6 +12,7 @@ import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../core/widgets/learnova_text_field.dart';
 import '../../../../features/authentication/application/auth_controller.dart';
 import '../../../../features/profile/application/profile_account_service.dart';
+import '../../../../features/profile/presentation/screens/verified_resume_screen.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
 import '../marksheet/provider/marksheet_provider.dart';
 import 'provider/student_profile_provider.dart';
@@ -464,6 +465,20 @@ class StudentProfileScreen extends ConsumerWidget {
                       title: 'Change Password',
                       subtitle: 'Update your login password securely',
                       onTap: () => _showChangePasswordSheet(context),
+                    ),
+                    Divider(height: 1, color: AppColor.divider),
+                    _buildSettingsTile(
+                      icon: Icons.qr_code_2_rounded,
+                      iconColor: AppColor.mastered,
+                      title: 'Verified PDF Resume & QR',
+                      subtitle: 'Export ATS PDF with verified CGPA & QR code',
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const VerifiedResumeScreen(),
+                          ),
+                        );
+                      },
                     ),
                     Divider(height: 1, color: AppColor.divider),
                     _buildSettingsTile(

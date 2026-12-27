@@ -2,6 +2,7 @@ class JobMatchModel {
   final String id;
   final String title;
   final String company;
+  final String? companyLogoUrl;
   final String location;
   final String type; // Internship, Full-Time, Part-Time, Contract
   final String workMode; // Remote, Hybrid, On-site
@@ -23,6 +24,7 @@ class JobMatchModel {
     required this.id,
     required this.title,
     required this.company,
+    this.companyLogoUrl,
     required this.location,
     required this.type,
     this.workMode = 'Hybrid',
@@ -46,6 +48,7 @@ class JobMatchModel {
     String? id,
     String? title,
     String? company,
+    String? companyLogoUrl,
     String? location,
     String? type,
     String? workMode,
@@ -67,6 +70,7 @@ class JobMatchModel {
       id: id ?? this.id,
       title: title ?? this.title,
       company: company ?? this.company,
+      companyLogoUrl: companyLogoUrl ?? this.companyLogoUrl,
       location: location ?? this.location,
       type: type ?? this.type,
       workMode: workMode ?? this.workMode,

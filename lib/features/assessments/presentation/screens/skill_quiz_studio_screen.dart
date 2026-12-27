@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import '../../../../app/theme/career_track_theme.dart';
 import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../src/core/theme/theme_extension/color_scheme.dart';
@@ -56,6 +58,9 @@ class _StudioState {
   final bool quizSubmitted;
   final int interviewIndex;
   final _InterviewFeedback? interviewFeedback;
+  final bool isListening;
+  final bool isSpeakingQuestion;
+  final String? voiceStatus;
 
   const _StudioState({
     this.tabIndex = 0,
@@ -64,6 +69,9 @@ class _StudioState {
     this.quizSubmitted = false,
     this.interviewIndex = 0,
     this.interviewFeedback,
+    this.isListening = false,
+    this.isSpeakingQuestion = false,
+    this.voiceStatus,
   });
 
   _StudioState copyWith({
@@ -74,6 +82,10 @@ class _StudioState {
     int? interviewIndex,
     _InterviewFeedback? interviewFeedback,
     bool clearFeedback = false,
+    bool? isListening,
+    bool? isSpeakingQuestion,
+    String? voiceStatus,
+    bool clearVoiceStatus = false,
   }) {
     return _StudioState(
       tabIndex: tabIndex ?? this.tabIndex,
@@ -84,6 +96,9 @@ class _StudioState {
       interviewFeedback: clearFeedback
           ? null
           : (interviewFeedback ?? this.interviewFeedback),
+      isListening: isListening ?? this.isListening,
+      isSpeakingQuestion: isSpeakingQuestion ?? this.isSpeakingQuestion,
+      voiceStatus: clearVoiceStatus ? null : (voiceStatus ?? this.voiceStatus),
     );
   }
 }
@@ -113,7 +128,20 @@ class _StudioNotifier extends AutoDisposeNotifier<_StudioState> {
     state = state.copyWith(
       interviewIndex: (state.interviewIndex + 1) % total,
       clearFeedback: true,
+      clearVoiceStatus: true,
     );
+  }
+
+  void setListening(bool value, {String? status}) {
+    state = state.copyWith(
+      isListening: value,
+      voiceStatus: status,
+      clearVoiceStatus: status == null,
+    );
+  }
+
+  void setSpeakingQuestion(bool value) {
+    state = state.copyWith(isSpeakingQuestion: value);
   }
 
   void evaluateInterviewAnswer(String answer, _InterviewPrompt prompt) {
@@ -165,11 +193,20 @@ class SkillQuizStudioScreen extends ConsumerStatefulWidget {
 
 class _SkillQuizStudioScreenState extends ConsumerState<SkillQuizStudioScreen> {
   late final TextEditingController _answerCtrl;
+  final SpeechToText _speech = SpeechToText();
+  final FlutterTts _tts = FlutterTts();
+  bool _speechReady = false;
+  String _baseTextBeforeSpeech = '';
 
   @override
   void initState() {
     super.initState();
     _answerCtrl = TextEditingController();
+    _tts.setCompletionHandler(() {
+      if (mounted) {
+        ref.read(_studioProvider.notifier).setSpeakingQuestion(false);
+      }
+    });
     if (widget.initialTab != 0) {
       Future.microtask(
         () => ref.read(_studioProvider.notifier).setTab(widget.initialTab),
@@ -179,8 +216,115 @@ class _SkillQuizStudioScreenState extends ConsumerState<SkillQuizStudioScreen> {
 
   @override
   void dispose() {
+    try {
+      _speech.stop();
+    } catch (_) {}
+    try {
+      _tts.stop();
+    } catch (_) {}
     _answerCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleVoiceCapture() async {
+    final studio = ref.read(_studioProvider);
+    final notifier = ref.read(_studioProvider.notifier);
+
+    try {
+      if (studio.isListening) {
+        await _speech.stop();
+        notifier.setListening(false);
+        return;
+      }
+
+      try {
+        await _tts.stop();
+      } catch (_) {}
+      notifier.setSpeakingQuestion(false);
+
+      if (!_speechReady) {
+        _speechReady = await _speech.initialize(
+          onStatus: (status) {
+            if ((status == 'done' || status == 'notListening') && mounted) {
+              ref.read(_studioProvider.notifier).setListening(false);
+            }
+          },
+          onError: (err) {
+            if (mounted) {
+              ref
+                  .read(_studioProvider.notifier)
+                  .setListening(false, status: 'Mic error: ${err.errorMsg}');
+            }
+          },
+        );
+      }
+
+      if (!_speechReady) {
+        notifier.setListening(
+          false,
+          status:
+              'Speech recognition unavailable or microphone permission denied.',
+        );
+        return;
+      }
+
+      _baseTextBeforeSpeech = _answerCtrl.text.trim();
+      notifier.setListening(
+        true,
+        status: 'Listening... speak your answer clearly',
+      );
+
+      await _speech.listen(
+        listenOptions: SpeechListenOptions(
+          partialResults: true,
+          cancelOnError: true,
+        ),
+        onResult: (result) {
+          final spoken = result.recognizedWords.trim();
+          final combined = _baseTextBeforeSpeech.isEmpty
+              ? spoken
+              : '$_baseTextBeforeSpeech $spoken';
+          _answerCtrl.value = TextEditingValue(
+            text: combined,
+            selection: TextSelection.collapsed(offset: combined.length),
+          );
+        },
+      );
+    } catch (_) {
+      notifier.setListening(
+        false,
+        status:
+            'Voice plugin needs a full app restart (Stop & Run again to rebuild APK).',
+      );
+    }
+  }
+
+  Future<void> _speakPrompt(String promptText) async {
+    final studio = ref.read(_studioProvider);
+    final notifier = ref.read(_studioProvider.notifier);
+    try {
+      if (studio.isSpeakingQuestion) {
+        await _tts.stop();
+        notifier.setSpeakingQuestion(false);
+        return;
+      }
+      if (studio.isListening) {
+        await _speech.stop();
+        notifier.setListening(false);
+      }
+      notifier.setSpeakingQuestion(true);
+      await _tts.setLanguage('en-US');
+      await _tts.setVolume(1.0);
+      await _tts.setSpeechRate(0.48);
+      await _tts.speak(promptText);
+    } catch (_) {
+      notifier.setSpeakingQuestion(false);
+      notifier.setListening(
+        false,
+        status:
+            'Voice plugin not loaded yet — Stop the app and do a fresh Run (full rebuild).',
+      );
+    }
   }
 
   @override
@@ -485,11 +629,30 @@ class _SkillQuizStudioScreenState extends ConsumerState<SkillQuizStudioScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LearnovaBadgePill(
-                  label: 'INTERVIEW ROUND • ${prompt.difficulty.toUpperCase()}',
-                  foregroundColor: palette.accent,
-                  backgroundColor: Colors.white.withValues(alpha: 0.14),
-                  icon: Icons.record_voice_over_rounded,
+                Row(
+                  children: [
+                    LearnovaBadgePill(
+                      label: 'INTERVIEW ROUND • ${prompt.difficulty.toUpperCase()}',
+                      foregroundColor: palette.accent,
+                      backgroundColor: Colors.white.withValues(alpha: 0.14),
+                      icon: Icons.record_voice_over_rounded,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: studio.isSpeakingQuestion
+                          ? 'Stop Reading'
+                          : 'Read Question Aloud',
+                      onPressed: () => _speakPrompt(prompt.prompt),
+                      icon: Icon(
+                        studio.isSpeakingQuestion
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
+                        color: Colors.white,
+                        size: 20.r,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
                 ),
                 12.verticalSpace,
                 Text(
@@ -505,14 +668,71 @@ class _SkillQuizStudioScreenState extends ConsumerState<SkillQuizStudioScreen> {
             ),
           ),
           16.verticalSpace,
-          Text(
-            'Your Technical Answer',
-            style: TextStyle(
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w800,
-              color: AppColor.textPrimary,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Your Technical Answer',
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w800,
+                  color: AppColor.textPrimary,
+                ),
+              ),
+              GestureDetector(
+                onTap: _toggleVoiceCapture,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 6.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: studio.isListening
+                        ? AppColor.missing
+                        : palette.primarySubtle,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        studio.isListening
+                            ? Icons.stop_rounded
+                            : Icons.mic_rounded,
+                        size: 15.r,
+                        color: studio.isListening
+                            ? Colors.white
+                            : palette.primary,
+                      ),
+                      5.horizontalSpace,
+                      Text(
+                        studio.isListening ? 'Stop Mic' : 'Speak Answer',
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          fontWeight: FontWeight.w800,
+                          color: studio.isListening
+                              ? Colors.white
+                              : palette.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (studio.voiceStatus != null) ...[
+            6.verticalSpace,
+            Text(
+              studio.voiceStatus!,
+              style: TextStyle(
+                fontSize: 11.sp,
+                fontWeight: FontWeight.w600,
+                color: studio.isListening ? AppColor.missing : AppColor.textMuted,
+              ),
+            ),
+          ],
           8.verticalSpace,
           TextField(
             controller: _answerCtrl,

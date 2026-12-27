@@ -11,7 +11,9 @@ import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../features/academic_ocr/presentation/utils/academic_scan_actions.dart';
 import '../../../../features/assessments/presentation/screens/skill_quiz_studio_screen.dart';
 import '../../../../features/coding_lab/presentation/screens/mobile_code_lab_screen.dart';
+import '../../../../features/profile/presentation/screens/verified_resume_screen.dart';
 import '../../../../features/student_hub/presentation/screens/student_hub_screen.dart';
+import '../../../../features/study_help/presentation/screens/snap_slide_tutor_screen.dart';
 import '../../../../features/study_help/presentation/screens/study_help_screen.dart';
 import '../../../../features/authentication/application/auth_controller.dart';
 import '../../../../features/authentication/domain/entities/auth_session_state.dart';
@@ -204,6 +206,36 @@ class DashboardScreen extends ConsumerWidget {
                       onTap: () {
                         ref.read(learnHubTabProvider.notifier).setTab(0);
                         context.go(AppRoutes.learn);
+                      },
+                    ),
+                    _buildWorkspaceCard(
+                      id: 'ws_snap_slide',
+                      icon: Icons.document_scanner_outlined,
+                      accentColor: AppColor.adminAccent,
+                      accentBg: AppColor.adminSubtle,
+                      title: 'Snap-a-Slide AI',
+                      subtitle: 'Vision & Flashcards',
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SnapSlideTutorScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildWorkspaceCard(
+                      id: 'ws_verified_resume',
+                      icon: Icons.qr_code_2_rounded,
+                      accentColor: AppColor.recruiterAccent,
+                      accentBg: AppColor.recruiterSubtle,
+                      title: 'Verified Resume',
+                      subtitle: '1-Tap PDF & QR',
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const VerifiedResumeScreen(),
+                          ),
+                        );
                       },
                     ),
                     _buildWorkspaceCard(

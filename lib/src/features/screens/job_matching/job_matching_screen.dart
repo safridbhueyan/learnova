@@ -1,15 +1,16 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/theme/career_track_theme.dart';
-import '../../../../core/widgets/learnova_buttons.dart';
 import '../../../../features/assessments/presentation/screens/skill_quiz_studio_screen.dart';
 import '../../../../features/recruiter/application/job_ecosystem_provider.dart';
 import '../../../core/animations/app_animations.dart';
 import '../../../core/models/job_match_model.dart';
 import '../../../core/theme/theme_extension/color_scheme.dart';
 import '../student_profile/provider/student_profile_provider.dart';
+import 'job_detail_screen.dart';
 import 'widgets/job_apply_sheet.dart';
 
 class _JobMarketUiState {
@@ -741,6 +742,68 @@ class JobMatchingScreen extends ConsumerWidget {
   }
 }
 
+class _CompanyLogoBox extends StatelessWidget {
+  final String companyName;
+  final String? logoUrl;
+  final Color accentColor;
+  final double size;
+
+  const _CompanyLogoBox({
+    required this.companyName,
+    required this.logoUrl,
+    required this.accentColor,
+    required this.size,
+  });
+
+  String get _initials {
+    final words = companyName.trim().split(RegExp(r'\s+'));
+    if (words.isEmpty) return 'CO';
+    if (words.length == 1) {
+      return words.first.substring(0, words.first.length.clamp(0, 2)).toUpperCase();
+    }
+    return '${words[0][0]}${words[1][0]}'.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fallback() => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(13.r),
+        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+      ),
+      child: Center(
+        child: Text(
+          _initials,
+          style: TextStyle(
+            fontSize: 14.sp,
+            fontWeight: FontWeight.w900,
+            color: accentColor,
+          ),
+        ),
+      ),
+    );
+
+    if (logoUrl == null || logoUrl!.trim().isEmpty) return fallback();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(13.r),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: CachedNetworkImage(
+          imageUrl: logoUrl!,
+          fit: BoxFit.cover,
+          placeholder: (_, _) => fallback(),
+          errorWidget: (_, _, _) => fallback(),
+        ),
+      ),
+    );
+  }
+}
+
 class _EnhancedJobCard extends StatelessWidget {
   final JobMatchModel job;
   final bool isSaved;
@@ -764,241 +827,181 @@ class _EnhancedJobCard extends StatelessWidget {
         ? AppColor.mastered
         : (job.matchPercentage >= 70 ? palette.primary : AppColor.warning);
 
-    return Container(
-      margin: EdgeInsets.only(bottom: 14.h),
-      padding: EdgeInsets.all(16.r),
-      decoration: BoxDecoration(
-        color: AppColor.surface,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(
-          color: existingApplication != null
-              ? AppColor.mastered.withValues(alpha: 0.45)
-              : AppColor.cardBorder,
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) => JobDetailScreen(job: job),
+          ),
+        );
+      },
+      child: Container(
+        margin: EdgeInsets.only(bottom: 13.h),
+        padding: EdgeInsets.all(15.r),
+        decoration: BoxDecoration(
+          color: AppColor.surface,
+          borderRadius: BorderRadius.circular(20.r),
+          border: Border.all(
+            color: existingApplication != null
+                ? AppColor.mastered.withValues(alpha: 0.45)
+                : AppColor.cardBorder,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColor.shadow,
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColor.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Compatibility Score Ring
-              Container(
-                width: 50.r,
-                height: 50.r,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scoreColor.withValues(alpha: 0.12),
-                  border: Border.all(color: scoreColor, width: 2),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${job.matchPercentage}%',
-                      style: TextStyle(
-                        fontSize: 12.5.sp,
-                        fontWeight: FontWeight.w900,
-                        color: scoreColor,
-                      ),
-                    ),
-                    Text(
-                      'MATCH',
-                      style: TextStyle(
-                        fontSize: 7.sp,
-                        fontWeight: FontWeight.w800,
-                        color: scoreColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              12.horizontalSpace,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      job.title,
-                      style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w800,
-                        color: AppColor.textPrimary,
-                      ),
-                    ),
-                    3.verticalSpace,
-                    Text(
-                      '${job.company} • ${job.location} (${job.workMode})',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5.sp,
-                        color: AppColor.textSecondary,
-                      ),
-                    ),
-                    6.verticalSpace,
-                    Wrap(
-                      spacing: 6.w,
-                      runSpacing: 4.h,
-                      children: [
-                        _metaTag(job.type, palette.primarySubtle, palette.primary),
-                        _metaTag(
-                          job.salaryRange,
-                          AppColor.accentLight,
-                          AppColor.accentSecondary,
-                        ),
-                        if (job.isPostedByRecruiter)
-                          _metaTag(
-                            'Verified Recruiter',
-                            AppColor.infoLight,
-                            AppColor.info,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: onToggleSave,
-                icon: Icon(
-                  isSaved
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                  color: isSaved ? palette.primary : AppColor.textMuted,
-                  size: 22.r,
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-          12.verticalSpace,
-          Text(
-            job.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.sp,
-              color: AppColor.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          10.verticalSpace,
-          // Transparent Skill Coverage
-          Wrap(
-            spacing: 6.w,
-            runSpacing: 6.h,
-            children: [
-              ...job.matchingSkills.map(
-                (s) => _skillPill(s, matched: true),
-              ),
-              ...job.missingSkills.map(
-                (s) => _skillPill(s, matched: false),
-              ),
-            ],
-          ),
-          10.verticalSpace,
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-            decoration: BoxDecoration(
-              color: AppColor.surfaceLight,
-              borderRadius: BorderRadius.circular(10.r),
-            ),
-            child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 14.r,
-                  color: palette.primary,
+                // Company Logo
+                _CompanyLogoBox(
+                  companyName: job.company,
+                  logoUrl: job.companyLogoUrl,
+                  accentColor: palette.primary,
+                  size: 46.r,
                 ),
-                7.horizontalSpace,
+                12.horizontalSpace,
                 Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        job.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14.5.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColor.textPrimary,
+                        ),
+                      ),
+                      3.verticalSpace,
+                      Text(
+                        '${job.company} • ${job.location} (${job.workMode})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          color: AppColor.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                6.horizontalSpace,
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8.w,
+                    vertical: 4.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scoreColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(9.r),
+                  ),
                   child: Text(
-                    job.aiMatchingNote,
+                    '${job.matchPercentage}%',
                     style: TextStyle(
-                      fontSize: 11.sp,
-                      color: AppColor.textSecondary,
+                      fontSize: 11.5.sp,
+                      fontWeight: FontWeight.w900,
+                      color: scoreColor,
                     ),
                   ),
                 ),
+                IconButton(
+                  onPressed: onToggleSave,
+                  icon: Icon(
+                    isSaved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    color: isSaved ? palette.primary : AppColor.textMuted,
+                    size: 20.r,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
               ],
             ),
-          ),
-          12.verticalSpace,
-          Row(
-            children: [
-              Expanded(
-                child: existingApplication != null
-                    ? LearnovaOutlinedButton(
-                        id: 'applied_status_${job.id}',
-                        label: 'Status: ${existingApplication!.stage.label}',
-                        leadingIcon: Icons.check_circle_rounded,
-                        onPressed: null,
-                      )
-                    : LearnovaPrimaryButton(
-                        id: 'apply_job_${job.id}',
-                        label: 'Apply with AI Match',
-                        backgroundColor: palette.primary,
-                        leadingIcon: Icons.send_rounded,
-                        onPressed: onApply,
-                      ),
+            9.verticalSpace,
+            Text(
+              job.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.sp,
+                color: AppColor.textSecondary,
+                height: 1.4,
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _metaTag(String text, Color bg, Color fg) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(7.r),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10.sp,
-          fontWeight: FontWeight.w700,
-          color: fg,
-        ),
-      ),
-    );
-  }
-
-  Widget _skillPill(String skill, {required bool matched}) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-      decoration: BoxDecoration(
-        color: matched ? AppColor.masteredLight : AppColor.missingLight,
-        borderRadius: BorderRadius.circular(8.r),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            matched ? Icons.check_rounded : Icons.add_circle_outline_rounded,
-            size: 11.r,
-            color: matched ? AppColor.mastered : AppColor.missing,
-          ),
-          3.horizontalSpace,
-          Text(
-            skill,
-            style: TextStyle(
-              fontSize: 10.sp,
-              fontWeight: FontWeight.w700,
-              color: matched ? AppColor.mastered : AppColor.missing,
             ),
-          ),
-        ],
+            11.verticalSpace,
+            Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8.w,
+                    vertical: 3.5.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColor.accentLight,
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Text(
+                    job.salaryRange,
+                    style: TextStyle(
+                      fontSize: 10.5.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColor.accentSecondary,
+                    ),
+                  ),
+                ),
+                6.horizontalSpace,
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8.w,
+                    vertical: 3.5.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: existingApplication != null
+                        ? AppColor.masteredLight
+                        : palette.primarySubtle,
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Text(
+                    existingApplication != null
+                        ? existingApplication!.stage.label
+                        : job.type,
+                    style: TextStyle(
+                      fontSize: 10.5.sp,
+                      fontWeight: FontWeight.w700,
+                      color: existingApplication != null
+                          ? AppColor.mastered
+                          : palette.primary,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  'View',
+                  style: TextStyle(
+                    fontSize: 11.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: palette.primary,
+                  ),
+                ),
+                2.horizontalSpace,
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: palette.primary,
+                  size: 18.r,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -26,6 +26,15 @@ class PostScanSkillRevealScreen extends ConsumerWidget {
     required this.semesterLabel,
   });
 
+  void _exitToRoute(BuildContext context, String route) {
+    final router = GoRouter.of(context);
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.popUntil((r) => r.isFirst);
+    }
+    router.go(route);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = ref.watch(activeCareerThemeProvider);
@@ -59,7 +68,7 @@ class PostScanSkillRevealScreen extends ConsumerWidget {
                         icon: Icons.verified_rounded,
                       ),
                       IconButton(
-                        onPressed: () => context.go(AppRoutes.home),
+                        onPressed: () => _exitToRoute(context, AppRoutes.home),
                         icon: const Icon(Icons.close_rounded),
                       ),
                     ],
@@ -372,7 +381,7 @@ class PostScanSkillRevealScreen extends ConsumerWidget {
                       trailingIcon: Icons.route_rounded,
                       onPressed: () {
                         ref.read(learnHubTabProvider.notifier).setTab(0);
-                        context.go(AppRoutes.learn);
+                        _exitToRoute(context, AppRoutes.learn);
                       },
                     ),
                   ),
@@ -380,17 +389,19 @@ class PostScanSkillRevealScreen extends ConsumerWidget {
                   LearnovaOutlinedButton(
                     id: 'post_scan_go_home_btn',
                     label: 'Return to Dashboard',
-                    onPressed: () => context.go(AppRoutes.home),
+                    onPressed: () => _exitToRoute(context, AppRoutes.home),
                   ),
                 ],
               ),
             ),
           ),
 
-          // Celebratory particle burst on arrival
-          CelebrationBurstOverlay(
-            triggerId: 1,
-            colors: [palette.primary, palette.accent, AppColor.info],
+          // Celebratory particle burst on arrival (non-interactive)
+          IgnorePointer(
+            child: CelebrationBurstOverlay(
+              triggerId: 1,
+              colors: [palette.primary, palette.accent, AppColor.info],
+            ),
           ),
         ],
       ),

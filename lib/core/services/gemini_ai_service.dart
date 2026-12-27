@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import '../config/local_secrets.dart';
 
@@ -193,6 +194,94 @@ class GeminiAiService {
     }
 
     throw Exception('Unable to reach Learnova AI: $lastError');
+  }
+
+  /// Multimodal Vision analysis for Snap-a-Slide AI Tutor.
+  /// Sends a lecture slide, math equation, or whiteboard photo and returns
+  /// structured JSON with topic, step-by-step explanation, takeaways, and flashcards.
+  Future<Map<String, dynamic>> analyzeSlideImage({
+    required Uint8List imageBytes,
+    String mimeType = 'image/jpeg',
+    String? customQuestion,
+  }) async {
+    if (!isConfigured) {
+      throw StateError('Learnova AI API key is not configured.');
+    }
+
+    final b64 = base64Encode(imageBytes);
+    final userPrompt = (customQuestion != null && customQuestion.trim().isNotEmpty)
+        ? 'Student question about this slide/image: "${customQuestion.trim()}".\n'
+        : 'Analyze this lecture slide, math equation, code snippet, or whiteboard diagram.\n';
+
+    final instruction =
+        '$userPrompt'
+        'Return ONLY valid raw JSON (no markdown fences) with this exact structure:\n'
+        '{\n'
+        '  "topic": "Short 3-6 word topic title",\n'
+        '  "explanation": "Clear step-by-step tutor explanation (4-8 sentences)",\n'
+        '  "key_takeaways": ["Takeaway 1", "Takeaway 2", "Takeaway 3"],\n'
+        '  "flashcards": [\n'
+        '    {"front": "High-yield exam question?", "back": "Concise accurate answer"}\n'
+        '  ]\n'
+        '}\n'
+        'Generate 5 high-yield flashcards. Refer to yourself only as Learnova AI.';
+
+    Object? lastError;
+
+    for (final model in _fallbackModels) {
+      try {
+        final url =
+            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$_apiKey';
+        final response = await _dio.post<Map<String, dynamic>>(
+          url,
+          data: {
+            'contents': [
+              {
+                'role': 'user',
+                'parts': [
+                  {'text': instruction},
+                  {
+                    'inline_data': {
+                      'mime_type': mimeType,
+                      'data': b64,
+                    },
+                  },
+                ],
+              },
+            ],
+            'generationConfig': {
+              'temperature': 0.4,
+              'maxOutputTokens': 1200,
+              'responseMimeType': 'application/json',
+            },
+          },
+        );
+
+        final rawText = _extractText(response.data);
+        if (rawText != null && rawText.trim().isNotEmpty) {
+          final cleaned = rawText
+              .trim()
+              .replaceAll(RegExp(r'^```json\s*'), '')
+              .replaceAll(RegExp(r'^```\s*'), '')
+              .replaceAll(RegExp(r'\s*```$'), '')
+              .trim();
+          final decoded = jsonDecode(cleaned);
+          if (decoded is Map<String, dynamic>) {
+            return decoded;
+          }
+        }
+      } on DioException catch (e) {
+        lastError = e;
+        final status = e.response?.statusCode ?? 0;
+        if (status == 401 || status == 403) {
+          throw Exception('Learnova AI authentication error ($status).');
+        }
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    throw Exception('Unable to analyze slide image right now: $lastError');
   }
 
   String? _extractText(Map<String, dynamic>? data) {

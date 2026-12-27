@@ -305,12 +305,50 @@ class PersonalizedRoadmapScreen extends ConsumerWidget {
                       ),
                       8.verticalSpace,
                       Text(
-                        '${roadmap.completedCount} of ${roadmap.nodes.length} tutorials completed • Next node unlocks sequentially',
+                        roadmap.isCurrentStackMastered
+                            ? 'All ${roadmap.nodes.length} tutorials mastered in ${roadmap.activeStackKey}!'
+                            : '${roadmap.completedCount} of ${roadmap.nodes.length} tutorials completed • Progress saved per stack',
                         style: TextStyle(
                           fontSize: 11.sp,
                           color: Colors.white.withValues(alpha: 0.80),
                         ),
                       ),
+                      if (roadmap.allStacksProgress.isNotEmpty) ...[
+                        10.verticalSpace,
+                        Wrap(
+                          spacing: 6.w,
+                          runSpacing: 6.h,
+                          children: roadmap.allStacksProgress.map((s) {
+                            return Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 9.w,
+                                vertical: 4.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: s.isMastered
+                                    ? AppColor.mastered.withValues(alpha: 0.25)
+                                    : Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: s.isMastered
+                                      ? AppColor.mastered
+                                      : Colors.white.withValues(alpha: 0.22),
+                                ),
+                              ),
+                              child: Text(
+                                s.isMastered
+                                    ? '${s.stackName} ${s.completed}/${s.total} ✓'
+                                    : '${s.stackName} ${s.completed}/${s.total}',
+                                style: TextStyle(
+                                  fontSize: 10.sp,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
                     ],
                   ),
                 ),

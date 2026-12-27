@@ -8,6 +8,7 @@ import '../../../../src/features/screens/marksheet/provider/marksheet_provider.d
 import '../../../../src/features/screens/student_profile/provider/student_profile_provider.dart';
 import '../../../academic_ocr/presentation/utils/academic_scan_actions.dart';
 import '../../application/study_help_provider.dart';
+import 'snap_slide_tutor_screen.dart';
 
 class _StudyTabNotifier extends AutoDisposeNotifier<int> {
   @override
@@ -200,6 +201,19 @@ class StudyHelpScreen extends ConsumerWidget {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: const Text('Study Help & Course Hub'),
+        actions: [
+          IconButton(
+            tooltip: 'Snap-a-Slide AI Vision',
+            icon: const Icon(Icons.camera_alt_outlined),
+            onPressed: () {
+              Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const SnapSlideTutorScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       floatingActionButton: activeTab == 2
           ? FloatingActionButton.extended(
